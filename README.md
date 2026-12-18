@@ -8,7 +8,7 @@
 
 | | |
 |---|---|
-| Live assistant | [https://YOUR-URL/ask, and https://YOUR-URL/docs to try it] |
+| Live assistant | https://13-233-31-18.sslip.io/ask, and https://13-233-31-18.sslip.io/docs to try it |
 | Video walkthrough | [link, 8 to 10 minutes, see kit/hackathon/VIDEO.md] |
 | Team | [name and GitHub handle for each person] |
 
