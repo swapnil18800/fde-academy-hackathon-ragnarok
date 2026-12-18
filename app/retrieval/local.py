@@ -28,6 +28,8 @@ from pathlib import Path
 import numpy as np
 from rank_bm25 import BM25Okapi
 
+from .claimfile import infer_claim_numbers
+
 ROOT = Path(__file__).resolve().parents[2]
 INDEX_DIR = Path(os.environ.get("INDEX_DIR", ROOT / "index"))
 DATA_DIR = Path(os.environ.get("DATA_DIR", ROOT / "kit" / "data"))
@@ -132,6 +134,7 @@ class LocalIndex:
         self.chunks = [json.loads(l) for l in open(index_dir / "chunks.jsonl", encoding="utf-8")]
         present = _file_hashes(data_dir)
         self.chunks = [c for c in self.chunks if c.get("sha256") in present]
+        self.claim_no_inferred = infer_claim_numbers(self.chunks, data_dir, index_dir)  # field note, recording
         self.bm25 = BM25Okapi([tokenize(f"{c['file']} {c['locator']} {c['text']}") for c in self.chunks])
         self.vecs = None
         self.embedder = None
