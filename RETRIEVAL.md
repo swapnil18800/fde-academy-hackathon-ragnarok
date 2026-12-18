@@ -68,7 +68,23 @@ About 33 points wait on the full ingestion run and the SIU decision.
 
 ## 4. Plan
 
-**Step 1. Local search (`app/retrieval/local.py`).** In memory, from `index/chunks.jsonl` and `index/embeddings.npy`. Built first: the judges run without Supabase, and it works on today's index.
+**Step 1. Local search (`app/retrieval/local.py`). Done on branch `ret-1-search`.** In memory, from `index/chunks.jsonl` and `index/embeddings.npy`. Built first: the judges run without Supabase, and it works on today's index.
+
+Results on `eval/retrieval_gold.jsonl` (19 document questions from the scenario key, raw question text, no planner rewrite):
+
+| Mode | Recall at 1 | Recall at 5 |
+|---|---|---|
+| BM25 only (baseline) | 5/19 (0.26) | 11/19 (0.58) |
+| BM25 + exact ids + dense, equal weights | 8/19 (0.42) | 14/19 (0.74) |
+| Same, records (authority 9) kept out of rule search, BM25 at half weight | 8/19 (0.42) | 15/19 (0.79) |
+
+Run: `.venv/bin/python eval/run_retrieval_eval.py` (add `--no-dense`, `--no-exact` or `-v`). Startup 0.2 s, about 6 ms a query.
+
+Still missed: D2 (Hinglish; needs the planner's English query), F1 ("hauled on a flatbed" for towing), F5 ("RC book" for Registration Certificate), E9b (needs the night-time-loss link 1.16 to 4.7). The first three are for the planner's `search_query`; E9b is for `expand.py`.
+
+Records (authority 9: approval emails, the garage register, call transcripts) are left out of rule search unless they belong to the claim asked about or `doc_types` names them. The database and timeline tools answer from them. Unreadable stubs without a `claim_no` (the G-114 audit, the SIU stub) are therefore not returned; ingestion should set `claim_no` on per-case SIU chunks and on the fax.
+
+Service requirements now include `numpy` and `fastembed`. The Dockerfile should download the embedding model at build time (INFRA-3 caveat).
 - Filter before ranking: `retrievable`, `insurer = LaneSure`, `min_role` allowed for the user, `sha256` in the current `DATA_DIR`, in force on `as_of` (or the given wording version or claim number).
 - Exact match on ids first (`C4A`, `E-07`, `7.3`, `LS/CL/2026/43`, `G-114`). Full-text search mangles them.
 - Then BM25 and embedding search, merged with reciprocal rank fusion.
