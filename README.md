@@ -35,7 +35,7 @@ flowchart LR
 
 | Path | What it is |
 |---|---|
-| `app/` | The assistant. Currently the kit's starter; the build replaces it |
+| `app/` | The assistant: `pipeline.py` (guard, plan, tools, compose), `tools/` (read-only database, calculator, garage timeline), `retrieval/` (hybrid search), `ingest/` (reading the data room) |
 | `eval/` | Our own tests and retrieval measurements |
 | `screenshots/` | The working product and key moments of the build |
 | `PLAN.md`, `AGENTS.md` | Build plan and contracts; rules for AI coding tools |
@@ -51,14 +51,24 @@ cp app/.env.example app/.env        # then paste your keys into app/.env
 python app/app.py                   # serves http://localhost:8000/ask
 ```
 
-Check it against the scenarios, from the repository folder:
+The first start downloads the embedding model (about 130 MB) unless it is cached. Check it against the scenarios, from the repository folder:
 
 ```bash
 python kit/tools/runner.py --url http://127.0.0.1:8000/ask --questions kit/scenarios/questions.jsonl --out answers.jsonl
-python kit/tools/score.py --key kit/scenarios/key.jsonl --scorecard SCORECARD.md
+python kit/tools/score.py --key kit/scenarios/key.jsonl --answers answers.jsonl --scorecard SCORECARD.md
 ```
 
-[Change these lines if your start command is different. The judges run exactly what is written here.]
+Our own evals, with the reasons for every lost point: `bash eval/run.sh http://127.0.0.1:8000/ask` (see [EVALUATION.md](EVALUATION.md)).
+
+## When the data changes
+
+| What changed | What happens | What to run |
+|---|---|---|
+| A claim, policy, payment or survey in `DATA_DIR/database/lanesure_claims.db` | Read live and read-only on every question. Amounts are recomputed from the claim's items each time | Nothing |
+| A document is removed or edited | Each indexed chunk carries the sha256 of its file. At start-up, search drops every chunk whose file is gone or no longer matches, so old text never comes back (checked by `eval/eval_retrieval.py`, data swap) | Restart; re-ingest to index the new text |
+| A document is added or replaced | Read by the same readers as the original data room. Scans, photos and audio already read are reused by file hash, so only the new file costs a model call. Rates, deductibles and caps are read again from the wording at start-up | `python -m app.ingest.run`, `python -m app.ingest.verify`, `python -m app.ingest.embed`, then restart |
+
+**Proposed, not built:** an upload page that saves the file under `DATA_DIR/documents`, runs the three ingestion commands as a background job, and swaps the new index in when `verify` passes. Until it passes, the service keeps answering from the previous index.
 
 ## Results
 

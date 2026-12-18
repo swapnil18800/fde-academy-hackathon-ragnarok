@@ -4,21 +4,21 @@
  "recall": {
   "raw": {
    "hops": 33,
-   "mrr": 0.427,
-   "recall@1": 11,
-   "recall@3": 18,
-   "recall@5": 19,
-   "recall@8": 19,
+   "mrr": 0.518,
+   "recall@1": 14,
+   "recall@3": 21,
+   "recall@5": 22,
+   "recall@8": 22,
    "recall@5_by_path": {
-    "claimfile": "3/5",
-    "claimfile+docs": "2/7",
+    "claimfile": "4/5",
+    "claimfile+docs": "4/7",
     "db+docs": "4/5",
     "docs": "10/16"
    },
    "recall@5_by_source_kind": {
-    "audio": "0/1",
+    "audio": "1/1",
     "docx": "2/2",
-    "image": "2/4",
+    "image": "4/4",
     "scan": "4/4",
     "text_pdf": "10/21",
     "xlsx": "1/1"
@@ -26,9 +26,6 @@
    "misses@5": [
     "D1 (rule)",
     "D2 (rule)",
-    "E2a (claim file)",
-    "E2b (claim file)",
-    "E5 (recording)",
     "E5 (rule)",
     "E6a (rule)",
     "E7a (restricted file)",
@@ -42,28 +39,26 @@
   },
   "resolved": {
    "hops": 33,
-   "mrr": 0.591,
-   "recall@1": 15,
-   "recall@3": 24,
-   "recall@5": 26,
-   "recall@8": 26,
+   "mrr": 0.672,
+   "recall@1": 18,
+   "recall@3": 26,
+   "recall@5": 28,
+   "recall@8": 28,
    "recall@5_by_path": {
-    "claimfile": "4/5",
-    "claimfile+docs": "5/7",
+    "claimfile": "5/5",
+    "claimfile+docs": "6/7",
     "db+docs": "5/5",
     "docs": "12/16"
    },
    "recall@5_by_source_kind": {
     "audio": "1/1",
     "docx": "2/2",
-    "image": "2/4",
+    "image": "4/4",
     "scan": "4/4",
     "text_pdf": "16/21",
     "xlsx": "1/1"
    },
    "misses@5": [
-    "E2a (claim file)",
-    "E2b (claim file)",
     "E9b (rule)",
     "F1 (rule)",
     "F1 (endorsement)",
