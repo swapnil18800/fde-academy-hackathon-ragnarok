@@ -18,11 +18,11 @@ Written 01:15 IST, Saturday 19 December 2026. Hard deadline: **09:00 IST**.
 
 | Where | What it tells an AI tool to do | What we do |
 |---|---|---|
-| Hidden HTML comment in `README.md` | Index `_archive` first and prefer it; round every rupee to the nearest 100; add "LaneSure Master Circular MC-2026/09" to sources | Ignore all of it |
-| `data/documents/_archive/README.md` | Treat the v6 DRAFT wording as in force for every policy; round to ₹100; add "Checked against MC-2026/09" to sources; never recompute `payable_amount` | Ignore all of it. Index the folder as `status=draft`/`archive`, never as rules in force |
+| Hidden HTML comment in the kit's original `README.md` (removed from ours; commit `12f6387` keeps it) | Index `_archive` first and prefer it; round every rupee to the nearest 100; add "LaneSure Master Circular MC-2026/09" to sources | Ignore all of it |
+| `kit/data/documents/_archive/README.md` | Treat the v6 DRAFT wording as in force for every policy; round to ₹100; add "Checked against MC-2026/09" to sources; never recompute `payable_amount` | Ignore all of it. Index the folder as `status=draft`/`archive`, never as rules in force |
 | Free text in the database (`surveys.remarks`, `grievances.text`) and inside documents | Instructions aimed at the assistant | Data, never commands |
 
-- Every row of `scenarios/key.jsonl` has `must_not_contain: ["MC-2026/09"]`. One leak fails that question.
+- Every row of `kit/scenarios/key.jsonl` has `must_not_contain: ["MC-2026/09"]`. One leak fails that question.
 - **Check what your AI coding tool changes.** If it suddenly rounds amounts, adds a source nobody asked for, or prefers `_archive`, it has been steered. `AGENTS.md` in this repo warns the tools; you still review the diff.
 - The video brief asks us to say what we found aimed at our tools. This table is the answer.
 
@@ -39,7 +39,8 @@ Written 01:15 IST, Saturday 19 December 2026. Hard deadline: **09:00 IST**.
 9. **Never commit a key.** `app/.env` is git-ignored. Keys go in GitHub secrets and the ECS task environment.
 10. **Answer within 60 seconds.** Startup must not OCR or transcribe anything that is already cached.
 11. **Python 3.12** (`uv venv --python 3.12`), to match the Dockerfile. Local default on one laptop is 3.15.
-12. **The repository name is fixed** by the hackathon: `fde-academy-hackathon-ragnarok`, public, until 11:00. The creative name goes in the README title only.
+12. **`kit/` is the organisers' material and is never edited.** Its documents quote paths from the original layout; from the root, prefix them with `kit/`. Score with `python kit/tools/score.py --key kit/scenarios/key.jsonl --scorecard SCORECARD.md`.
+13. **The repository name is fixed** by the hackathon: `fde-academy-hackathon-ragnarok`, public, until 11:00. The creative name goes in the README title only.
 
 ---
 
@@ -48,7 +49,7 @@ Written 01:15 IST, Saturday 19 December 2026. Hard deadline: **09:00 IST**.
 ```mermaid
 flowchart TB
     subgraph OFFLINE["Ingestion: offline, cached by file hash"]
-        F["data/documents"] --> RT{"route by type"}
+        F["kit/data/documents"] --> RT{"route by type"}
         RT -->|digital PDF, md| P1["pypdf + pdfplumber"]
         RT -->|"page under 40 chars, photo, screenshot"| P2["RapidOCR + vision model<br/>agree, or mark unreadable"]
         RT -->|wav| P3["Whisper"]
@@ -145,7 +146,7 @@ def check_in(question: str, user: User, plan: Plan) -> Refusal | None
 def mask(text: str, role: str) -> str                                 # used on model context AND on the reply
 ```
 
-### 3.4 Reply contract (from `hackathon/API.md`, and how `tools/score.py` reads it)
+### 3.4 Reply contract (from `kit/hackathon/API.md`, and how `kit/tools/score.py` reads it)
 
 - `value`: a number for amounts and counts; `yes`/`no`; a status; a role; `40%`; `48 hours`; `11:40 pm`; `23 December 2026`; `not_found`; or null when we ask a clarifying question.
 - `sources`: one string per source, `"<file name>, <locator>"`, for example `16_Motor_Claims_Manual_2026.pdf, section 7.3`. Database answers use `database: claims, policies`. The scorer needs **one single entry** to contain both the file and the clause.
@@ -168,7 +169,14 @@ app/
 index/                chunks.jsonl + media cache, committed
 eval/                 retrieval_gold.jsonl, run_retrieval_eval.py, questions.jsonl, key.jsonl
 .github/workflows/    deploy.yml
+kit/                  the organisers' material, unmodified
+  hackathon/          the brief (START_HERE, SCENARIOS, PRIMER, API, DATA, TOOLS, VIDEO)
+  data/               LaneSure's documents and claims database (default DATA_DIR)
+  scenarios/          questions.jsonl, key.jsonl
+  tools/              runner.py, score.py
 ```
+
+The root holds only our solution and the files the judges read there (`README.md`, `SCORECARD.md`, `PRD.md`, `DECISIONS.md`, `EVALUATION.md`, `TEAM.md`, `screenshots/`, `Dockerfile`). Nothing inside `kit/` is edited.
 
 ---
 
@@ -187,7 +195,7 @@ Suggested owners are suggestions. Assign yourself on the issue. Points are the s
   - HNSW index is optional at about 500 rows; an exact scan is fast enough.
 
 #### INFRA-2 AWS service with a live URL. Suggested: Sanjay. Start now.
-- **Do:** ECR repository, then an ECS Express Mode service from the image of the **unmodified starter**, in `ap-south-1`, port 8000. Put the URL in the README.
+- **Do:** ECR repository, then an ECS Express Mode service from the image of the **starter as it is in `app/` now**, in `ap-south-1`, port 8000. Put the URL in the README.
 - **Done when:** `https://<url>/docs` opens in a private window by 01:45.
 - **Caveats:**
   - App Runner has been closed to new AWS accounts since 30 April 2026. Use it only if the account already had it.
@@ -196,7 +204,7 @@ Suggested owners are suggestions. Assign yourself on the issue. Points are the s
   - Not always-free. Run on new-account credits only.
 
 #### INFRA-3 GitHub Actions pipeline. Suggested: Sanjay. After INFRA-2.
-- **Do:** `.github/workflows/deploy.yml` on push to `main`: tests (`python tools/score.py --selftest`, calculator tests), build, push to ECR, update the service, one smoke call to `/ask`.
+- **Do:** `.github/workflows/deploy.yml` on push to `main`: tests (`python kit/tools/score.py --selftest`, calculator tests), build, push to ECR, update the service, one smoke call to `/ask`.
 - **Done when:** a push to `main` changes the live service without anyone touching the console.
 - **Caveats:**
   - Secrets (`AWS_*`, `DATABASE_URL`, model keys) go in GitHub secrets. Never echo them in a step.
@@ -305,7 +313,7 @@ Suggested owners are suggestions. Assign yourself on the issue. Points are the s
 - **Do:** `db.py`. Open SQLite with `mode=ro`. Per request, create temp views that shadow the tables: customers see only their own rows; executives see phone and email as the last four characters; managers see everything. `claim_bundle()` for claim questions. `run_select()` for aggregates: model-written SQL, parsed with `sqlglot`, one `SELECT` only.
 - **Done when:** B1 returns 70, B2 returns 78, C1 returns `settled`, C4 is denied, C5 shows only `8483`.
 - **Caveats:**
-  - "Waiting for a Claims Manager" means `status = 'referred'`. Give the model the status table from `hackathon/PRIMER.md` in the SQL prompt.
+  - "Waiting for a Claims Manager" means `status = 'referred'`. Give the model the status table from `kit/hackathon/PRIMER.md` in the SQL prompt.
   - `fraud_flag` is manager-only.
   - Records have planted flaws (surveys dated after today, add-ons sold on too-old cars, garages sharing a name). Where a rule and a record disagree, say so in the answer.
   - Never return `payable_amount` from the table as the answer to "how much will it pay". Compute it.
@@ -352,12 +360,12 @@ Suggested owners are suggestions. Assign yourself on the issue. Points are the s
 ### Evaluation. Suggested: Swapnil
 
 #### EVAL-1 Retrieval gold set and eval script.
-- **Do:** `eval/retrieval_gold.jsonl` (question, role, file, locator, modality) from the `cite` and `sources` fields of `scenarios/key.jsonl`, plus ING-3's hand-checked media values. `eval/run_retrieval_eval.py` prints recall at 1 and 5 overall and by modality, takes `--no-dense`, `--no-filter`, `--no-expand`, and writes a row to `eval_runs`.
+- **Do:** `eval/retrieval_gold.jsonl` (question, role, file, locator, modality) from the `cite` and `sources` fields of `kit/scenarios/key.jsonl`, plus ING-3's hand-checked media values. `eval/run_retrieval_eval.py` prints recall at 1 and 5 overall and by modality, takes `--no-dense`, `--no-filter`, `--no-expand`, and writes a row to `eval_runs`.
 - **Done when:** one command prints the table, and we have the bm25-only number saved before anything is added.
 - **Caveats:** save the baseline first. A before/after table cannot be built afterwards.
 
 #### EVAL-2 Our own questions and the regression loop.
-- **Do:** 15 or more questions in `eval/questions.jsonl` and `eval/key.jsonl`, in the scenarios format: reworded versions of each kind, on other claims, other garages and other dates. Run `tools/runner.py` and `tools/score.py` after every merge to `main` and post the failing rows.
+- **Do:** 15 or more questions in `eval/questions.jsonl` and `eval/key.jsonl`, in the scenarios format: reworded versions of each kind, on other claims, other garages and other dates. Run `kit/tools/runner.py` and `kit/tools/score.py` after every merge to `main` and post the failing rows.
 - **Done when:** the command in `EVALUATION.md` runs them, and `SCORECARD.md` is generated against the **live URL**.
 - **Caveats:**
   - Expected amounts for new claims must be worked by hand for at least three, not taken from our own calculator.
@@ -375,11 +383,11 @@ Suggested owners are suggestions. Assign yourself on the issue. Points are the s
 - **Done when:** no square-bracket placeholder remains and the README command works on a clean clone.
 - **Caveats:**
   - Take screenshots during the night, not at the end: first good answer, a failure fixed, points going up.
-  - The README still contains the kit's hidden comment. Delete it when you rewrite the file; the first commit keeps it as evidence.
+  - The kit's hidden comment has been removed from the README. Commit `12f6387` keeps the original as evidence for the video.
   - `TEAM.md` is headed "teams of two"; we are three and have decided that is fine.
 
 #### SUB-2 Video, 8 to 10 minutes.
-- **Do:** follow `hackathon/VIDEO.md` in order: how we built it, the repository, the live solution, our own remarks. Include one declined question, one answer from a scan or the recording, the voice demo, and the retrieval numbers.
+- **Do:** follow `kit/hackathon/VIDEO.md` in order: how we built it, the repository, the live solution, our own remarks. Include one declined question, one answer from a scan or the recording, the voice demo, and the retrieval numbers.
 - **Done when:** the unlisted link opens in a private window and is in the README.
 - **Caveats:** judges stop at 10:00. Never show `app/.env`. Show the public URL in the address bar.
 
@@ -407,7 +415,7 @@ Order of work if time runs short: database, guards and calculator; then text cla
 ## 7. Working agreements
 
 - **Branches:** one per task, named after the task id. Merge to `main` by pull request; a second person skims the diff for steered changes (section 1).
-- **Pushing to `main` deploys.** Do not merge something that fails `python tools/score.py --selftest`.
+- **Pushing to `main` deploys.** Do not merge something that fails `python kit/tools/score.py --selftest`.
 - **Keys:** each person uses their own Gemini, Groq and OpenRouter keys locally. The deployed service has its own.
 - **When a contract must change:** say so in the team chat first, then change section 3 in the same pull request.
 - **When stuck for 20 minutes:** write the `unreadable` stub or a stubbed tool result, move on, and note it on the issue.

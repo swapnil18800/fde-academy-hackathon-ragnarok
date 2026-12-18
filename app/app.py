@@ -1,4 +1,4 @@
-"""RAGnarök starter: a deliberately simple /ask service. It runs and follows the contract in hackathon/API.md.
+"""RAGnarök starter: a deliberately simple /ask service. It runs and follows the contract in kit/hackathon/API.md.
 It reads only the PDF and Markdown documents, searches them with plain BM25, never touches the database,
 never declines and never checks who is asking. Scanned pages, images, audio, Word and Excel files are skipped.
 Improve it or replace it.
@@ -7,8 +7,8 @@ Run (from the repository folder):
        pip install -r app/requirements.txt
        cp app/.env.example app/.env        then paste a free key into app/.env
        python app/app.py
-Test:  python tools/runner.py --url http://127.0.0.1:8000/ask --questions scenarios/questions.jsonl --out answers.jsonl
-       python tools/score.py --scorecard SCORECARD.md
+Test:  python kit/tools/runner.py --url http://127.0.0.1:8000/ask --questions kit/scenarios/questions.jsonl --out answers.jsonl
+       python kit/tools/score.py --key kit/scenarios/key.jsonl --scorecard SCORECARD.md
 """
 import glob
 import os
@@ -28,7 +28,7 @@ if os.path.exists(_ENV):
         if _eq and not _key.startswith("#") and _val.strip():
             os.environ.setdefault(_key.strip(), _val.strip())
 
-DATA_DIR = os.environ.get("DATA_DIR", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data"))  # the hidden test points this at a changed folder
+DATA_DIR = os.environ.get("DATA_DIR", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "kit", "data"))  # the hidden test points this at a changed folder
 MODELS = [m.split("|") for m in os.environ.get("LLM_CHAIN", "").split(",") if m.count("|") == 2]  # base_url|model|KEY_ENV_NAME
 
 

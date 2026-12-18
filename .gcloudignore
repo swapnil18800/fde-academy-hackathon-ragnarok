@@ -2,4 +2,4 @@
 .git
 #!include:.gitignore
 screenshots/
-hackathon/
+kit/hackathon/
