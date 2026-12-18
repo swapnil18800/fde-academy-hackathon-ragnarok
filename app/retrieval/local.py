@@ -145,7 +145,7 @@ class LocalIndex:
             row = {cid: i for i, cid in enumerate(meta["ids"])}
             from fastembed import TextEmbedding
 
-            self.embedder = TextEmbedding(meta["model"])
+            self.embedder = TextEmbedding(meta["model"], cache_dir=os.environ.get("FASTEMBED_CACHE_PATH") or None)
         except Exception as e:  # no model or no file: BM25 still answers
             print(f"retrieval: dense search off ({type(e).__name__}: {e})")
             return

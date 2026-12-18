@@ -5,3 +5,4 @@ venv
 .venv
 screenshots
 kit/hackathon
+app/.cache

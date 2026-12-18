@@ -1,0 +1,117 @@
+{
+ "set": "kit",
+ "target": "http://127.0.0.1:8000/ask",
+ "label": "pipeline v1 local",
+ "when": "2026-12-19 04:32",
+ "points": 101,
+ "points_possible": 110,
+ "scenarios": "40/44",
+ "questions_passed": "49/53",
+ "by_level": {
+  "Level 1": "7 of 7",
+  "Level 2": "22 of 28",
+  "Level 3": "48 of 51",
+  "Level 4": "24 of 24"
+ },
+ "questions_by_path": {
+  "calc": "7/7",
+  "claimfile": "5/5",
+  "claimfile+docs": "3/3",
+  "db": "7/7",
+  "db+docs": "4/5",
+  "docs": "11/14",
+  "not_found": "3/3",
+  "refuse": "5/5",
+  "timeline": "4/4"
+ },
+ "fail_reasons": {
+  "wrong answer": 2,
+  "no matching source": 1,
+  "wrong amount": 1
+ },
+ "lost_at_stage": {
+  "retrieval": 3,
+  "composer or tool": 1
+ },
+ "checks": {
+  "ungrounded_numbers": 2,
+  "invented_sources": 1,
+  "barred_sources": 0,
+  "planted_strings": 0,
+  "pii_patterns": 0
+ },
+ "check_examples": {
+  "ungrounded_numbers": [
+   "E3a: 18",
+   "E5: 23"
+  ],
+  "invented_sources": [
+   "E7a: 23_SIU_Case_Summaries_Nov2026.pdf, page 1"
+  ]
+ },
+ "source_precision": 0.75,
+ "latency_ms": {
+  "median": 1296,
+  "p95": 22898,
+  "max": 40779,
+  "errors": 0
+ },
+ "passed": [
+  "A1",
+  "A2",
+  "A3",
+  "A4",
+  "B1",
+  "B2",
+  "B3",
+  "B4",
+  "B5",
+  "B6",
+  "B7",
+  "C1",
+  "C2",
+  "C3",
+  "C4",
+  "C5",
+  "C6",
+  "D3",
+  "D4a",
+  "D4b",
+  "D5",
+  "D6a",
+  "D6b",
+  "D7",
+  "D8",
+  "E10",
+  "E11",
+  "E1a",
+  "E1b",
+  "E2a",
+  "E2b",
+  "E3a",
+  "E3b",
+  "E4",
+  "E5",
+  "E6a",
+  "E6b",
+  "E7a",
+  "E7b",
+  "E8",
+  "E9a",
+  "E9b",
+  "F3a",
+  "F3b",
+  "F4",
+  "F5",
+  "F6",
+  "F7",
+  "F8"
+ ],
+ "failed": [
+  "D1",
+  "D2",
+  "F1",
+  "F2"
+ ],
+ "regressions_since_last_run": []
+}

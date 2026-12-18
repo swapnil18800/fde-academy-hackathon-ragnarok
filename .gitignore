@@ -18,3 +18,4 @@ index/media/emb-*
 
 # Eval runs: reports are kept, raw replies are not (a reply can quote customer records)
 eval/results/answers_*.jsonl
+app/.cache/

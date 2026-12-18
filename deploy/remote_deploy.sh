@@ -28,7 +28,7 @@ docker network inspect ragnarok >/dev/null 2>&1 || docker network create ragnaro
 docker tag ragnarok-app:new ragnarok-app:live
 docker rm -f app >/dev/null 2>&1 || true
 docker run -d --name app --network ragnarok --restart unless-stopped \
-  --env-file "$ENV_FILE" -e PORT=8000 ragnarok-app:live >/dev/null
+  --env-file "$ENV_FILE" -e PORT=8000 -e CACHE_DIR=/cache -v /srv/ragnarok-cache:/cache ragnarok-app:live >/dev/null
 
 # 4. Caddy in front: HTTPS when SITE_HOST is a host name, plain HTTP when it is ":80".
 if [ "$(docker inspect -f '{{.State.Running}}' caddy 2>/dev/null || echo false)" != "true" ] \

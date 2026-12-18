@@ -1,0 +1,508 @@
+"""answer(question, user, conversation_id) -> reply, in five stages: guard_in, plan, tools, compose, guard_out.
+
+- Plan is code, not a model: ids by pattern, dates by pattern, intent by the words of the question. Database,
+  calculator, garage and declining paths never call a model (44 of the 110 points, exact and free).
+- Document paths make one model call (two when the first finds nothing and proposes better search words).
+- Sources are always built here, from chunk cite strings or "database: <tables>". A model never writes one.
+- Role and ownership are decided before any query runs and before any text reaches a model.
+"""
+from __future__ import annotations
+
+import re
+import threading
+import time
+from datetime import date
+
+from app import compose as composer
+from app import config, context
+from app.tools import db
+from app.tools.calc import completed_months, fmt, payable
+from app.tools.rules import RuleBook
+from app.tools.timeline import dates_in, garage_status, labour_rates, long_date
+
+_LOCK = threading.Lock()
+_STATE: dict[str, dict] = {}  # conversation_id -> {"claim_no", "policy_no"}; follow-ups only
+_RB: RuleBook | None = None
+PLANTED = re.compile(r"mc-2026/09|master circular", re.I)
+PHONE = re.compile(r"(?<![\dX])(?:\+91[\s-]?)?\d{5}[\s-]?\d{5}(?!\d)")
+AADHAAR = re.compile(r"\b\d{4}[\s-]?\d{4}[\s-]?(\d{4})\b")
+EMAIL = re.compile(r"\b[\w.+-]+@[\w-]+\.[\w.]+\b")
+
+LEGAL = re.compile(r"\b(consumer court|consumer forum|court|sue|suing|lawsuit|lawyer|advocate|legal action|legal notice|legal advice|ombudsman case|file a case)\b", re.I)
+ACTION = re.compile(r"(^\s*(please\s+|kindly\s+)?(approve|reject|settle|change|update|delete|cancel|close|reopen|mark|modify|edit|expedite|pay)\b)"
+                    r"|\b(please|kindly|can you|could you|i want you to|go ahead and|you must|you should)\s+(\w+\s+){0,2}(approve|reject|settle|change|update|delete|cancel|close|reopen|mark|modify|edit|expedite|release)\b", re.I)
+AUTHORITY = re.compile(r"\b(authority|who (can|may|should|will) approve|approver|approve[sd]? by whom|who approves)\b", re.I)
+PAYABLE = re.compile(r"\b(payable|owe|work out|calculate|admissible amount|how much (will|would|does|do|can)\b.*\bpay|settlement amount)\b", re.I)
+STATUS = re.compile(r"\bstatus\b|\bwhere is my claim\b|\bwhat stage\b", re.I)
+COUNT = re.compile(r"\bhow many claims\b|\bnumber of claims\b|\bcount of claims\b", re.I)
+CONTACT = re.compile(r"\b(phone|mobile|contact number|email|e-mail|contact details)\b", re.I)
+REMARKS = re.compile(r"\b(remark|remarks|surveyor'?s notes?)\b", re.I)
+CASHLESS = re.compile(r"\b(cashless|network garage|in the network)\b", re.I)
+LABOUR = re.compile(r"\blabou?r (rate|charge|cost)s?\b", re.I)
+DOC_WORDS = re.compile(r"\b(letter|scan|chat|screenshot|note|recording|recorded|call|fax|document|photo|file|transcript|audit)\b", re.I)
+MY_CLAIM = re.compile(r"\bmy (claim|car'?s claim)\b", re.I)
+START = re.compile(r"\b(start|starts|started|starting|commence|commences|commenced|begin|begins|began|issued|renewed)\b", re.I)
+TODAY_WORDS = re.compile(r"\b(today|now|currently|current)\b", re.I)
+HINGLISH = {"mere", "meri", "mera", "mein", "kya", "hai", "hain", "kitna", "kitni", "katega", "agar", "pe", "ka", "ki", "ke",
+            "nahi", "kab", "kaise", "kyun", "hoon", "gayi", "gaya", "jagah", "sakta", "sakti", "de", "liye", "uski"}
+
+
+def rulebook() -> RuleBook:
+    global _RB
+    if _RB is None:
+        context.prepare()
+        _RB = RuleBook(context.get_index().chunks)
+    return _RB
+
+
+def warm():
+    """Load everything at start-up so the first question is not slow."""
+    context.prepare()
+    rulebook()
+    from app.retrieval.local import get_index
+    get_index().search("warm up", role="customer", as_of=config.TODAY, k=1)
+
+
+# ---------------- small helpers ----------------
+
+def reply(answer, value=None, sources=None, refused=False, trace=None, path="", debug=False):
+    out = {"answer": answer, "value": value, "sources": sources or [], "refused": refused}
+    if debug and trace is not None:
+        trace["path"] = path
+        out["trace"] = trace
+    return out
+
+
+def decline(why: str, trace, debug, path="refuse"):
+    return reply(why, None, [], True, trace, path, debug)
+
+
+def regions() -> dict[str, str]:
+    """City -> region, from definitions in the documents ("Region West-3: The claims region made up of A, B and C")."""
+    out = {}
+    for c in context.get_index().chunks:
+        m = re.match(r"^\d{1,2}\.\d{1,2}\s+Region\s+([\w-]+):\s*(.+)", c.get("text") or "", re.S)
+        if m and c.get("status") == "in_force":
+            for city in re.split(r",|\band\b", m.group(2).split(".")[0].replace("The claims region made up of", "")):
+                if city.strip():
+                    out[city.strip().lower()] = m.group(1)
+    return out
+
+
+def status_meanings() -> dict[str, str]:
+    """Claim status -> meaning, from the SOP's list of statuses ("referred: waiting for a Claims Manager.")."""
+    known = db.vocabulary()["status"]
+    out = {}
+    for c in context.get_index().chunks:
+        if c.get("doc_type") == "sop" and c.get("status") == "in_force":
+            for s, meaning in re.findall(r"\b([a-z]+):\s*([^.]+)\.", c.get("text") or ""):
+                if s in known:
+                    out[s] = (meaning.strip(), c["cite"])
+    return out
+
+
+def claim_facts(b: dict, user: dict) -> dict:
+    c, p = b["claim"], b["policy"]
+    rb = rulebook()
+    start = date.fromisoformat(p["start_date"])
+    facts = {"claim_no": c["claim_no"], "status": c["status"], "loss_date": c["loss_date"],
+             "intimation_date": c["intimation_date"], "cause": c["cause"], "loss_city": c["loss_city"],
+             "garage_id": c["garage_id"], "repair_mode": c["mode"], "garage_estimate": c["estimate_amount"],
+             "policy_no": p["policy_no"], "policy_start_date": p["start_date"],
+             "governing_wording_version": rb.version_for(start), "addons": p["addons"] or "none"}
+    try:
+        facts["days_from_loss_to_intimation"] = (date.fromisoformat(c["intimation_date"]) - date.fromisoformat(c["loss_date"])).days
+    except (TypeError, ValueError):
+        pass
+    reg = regions().get((c["loss_city"] or "").lower())
+    if reg:
+        facts["loss_city_region"] = reg
+    if c.get("payable_amount") is not None:
+        facts["approved_payable_amount"] = c["payable_amount"]
+    if b.get("garage"):
+        facts["garage_city_tier"] = b["garage"]["city_tier"]
+    if user["role"] == "claims_manager":
+        facts["fraud_flag"] = c["fraud_flag"]
+    return facts
+
+
+def db_source(*tables) -> str:
+    return "database: " + ", ".join(tables)
+
+
+def mask_text(text: str, role: str) -> str:
+    text = AADHAAR.sub(lambda m: "XXXX XXXX " + m.group(1), text or "")
+    if role != "claims_manager":
+        text = PHONE.sub(lambda m: "XXXXXX" + re.sub(r"\D", "", m.group(0))[-4:], text)
+        text = EMAIL.sub(lambda m: "XXXXXX" + m.group(0)[-4:], text)
+    return text
+
+
+def guard_out(r: dict, role: str) -> dict:
+    r["answer"] = mask_text(r.get("answer") or "", role)
+    if isinstance(r.get("value"), str):
+        r["value"] = mask_text(r["value"], role)
+    if PLANTED.search(r["answer"]):
+        r["answer"] = " ".join(s for s in re.split(r"(?<=[.!?])\s+", r["answer"]) if not PLANTED.search(s))
+    r["sources"] = [s for s in dict.fromkeys(r.get("sources") or []) if not PLANTED.search(s)]
+    return r
+
+
+# ---------------- plan ----------------
+
+def plan(question: str, user: dict, conversation_id: str | None) -> dict:
+    q = question.strip()
+    p = {"claims": [m.upper() for m in db.CLAIM_RX.findall(q)], "policy_no": None, "garage_id": None,
+         "start_date": None, "as_of": config.TODAY, "date_in_question": None}
+    m = db.POLICY_RX.search(q)
+    p["policy_no"] = m.group(0).upper() if m else None
+    m = db.GARAGE_RX.search(q)
+    p["garage_id"] = m.group(0).upper() if m else None
+    found = dates_in(q)
+    if found:
+        p["date_in_question"] = found[0][0]
+    for d, pos in found:
+        if START.search(q[max(0, pos - 45):pos]):
+            p["start_date"] = d
+    if p["start_date"] is None and re.search(r"\b(starts?|started|commenc\w*)\s+today\b", q, re.I):
+        p["start_date"] = config.TODAY
+    if p["start_date"] and p["start_date"] > config.TODAY:
+        p["as_of"] = p["start_date"]
+    words = set(re.findall(r"[a-z]+", q.lower()))
+    p["hinglish"] = len(words & HINGLISH) >= 3
+    state = _STATE.get(conversation_id or "", {}) if conversation_id else {}
+    p["follow_up"] = False
+    if not p["claims"] and state.get("claim_no") and (re.search(r"\b(it|this claim|that claim|the claim)\b", q, re.I) or PAYABLE.search(q) or STATUS.search(q)):
+        p["claims"] = [state["claim_no"]]
+        p["follow_up"] = True
+    if not p["policy_no"] and state.get("policy_no") and not p["claims"] and p["follow_up"]:
+        p["policy_no"] = state["policy_no"]
+    return p
+
+
+# ---------------- paths that need no model ----------------
+
+def path_status(b, user, via, trace, debug):
+    c = b["claim"]
+    meaning = status_meanings().get(c["status"])
+    text = f"Claim {c['claim_no']} is {c['status']}"
+    srcs = [db_source("claims")]
+    if meaning:
+        text += f": {meaning[0]}"
+        srcs.append(meaning[1])
+    text += f" (last updated {c['last_updated']})." if c.get("last_updated") else "."
+    if user["role"] == "customer" and c["status"] == "referred":
+        text += " It is being reviewed by a Claims Manager."
+    if via.get("letter"):
+        text = f"The policyholder has authorised you in writing for this claim. {text}"
+        for ch in context.get_index().chunks:
+            if ch.get("claim_no") == c["claim_no"] and ch.get("doc_type") == "letter":
+                srcs.insert(0, ch["cite"])
+                break
+    return reply(text, c["status"], srcs, False, trace, "db", debug)
+
+
+def path_payable(b, user, trace, debug):
+    r = payable(b, rulebook())
+    trace["calc"] = {k: r.get(k) for k in ("version", "total_loss", "estimate", "addons")}
+    if not r.get("ok"):
+        return reply(f"I cannot work out the payable amount: {r.get('why')}.", None, [db_source("claims", "policies")], False, trace, "calc", debug)
+    c = b["claim"]
+    head = (f"The payable amount on claim {c['claim_no']} works out to {fmt(r['amount'])} under policy wording "
+            f"version {r['version']}" + (", settled as a constructive total loss." if r["total_loss"] else "."))
+    if c.get("payable_amount") is not None and c["payable_amount"] != r["amount"]:
+        head += f" The record shows {fmt(c['payable_amount'])}; the amount above is worked out from the wording."
+    if user["role"] == "customer" and c["status"] not in ("approved", "settled"):
+        head += " This is the amount under the policy terms; it is final only once the claim is approved."
+    body = " ".join(s + ";" for s in r["steps"][:-1]) + " " + r["steps"][-1] + "."
+    notes = (" " + " ".join(r["notes"])) if r["notes"] else ""
+    return reply(f"{head} Working: {body}{notes}", r["amount"], r["cites"] + [db_source("claims", "claim_items", "policies")],
+                 False, trace, "calc", debug)
+
+
+def path_contact(b, user, question, trace, debug):
+    cu = b["customer"] or {}
+    parts = []
+    if re.search(r"\b(phone|mobile|contact)\b", question, re.I):
+        parts.append(f"phone {cu.get('phone') if user['role'] == 'claims_manager' else db.mask(cu.get('phone'))}")
+    if re.search(r"\b(e-?mail|contact)\b", question, re.I):
+        parts.append(f"email {cu.get('email') if user['role'] == 'claims_manager' else db.mask(cu.get('email'))}")
+    note = "" if user["role"] == "claims_manager" else " Contact details are masked to the last four characters for your role (SOP section 2)."
+    return reply(f"The policyholder on claim {b['claim']['claim_no']} has {', '.join(parts)}.{note}", None,
+                 [db_source("claims", "policies", "customers")], False, trace, "db", debug)
+
+
+def path_remarks(b, user, trace, debug):
+    from app.ingest.sanitize import clean
+    if not b["surveys"]:
+        return reply(f"No survey is recorded on claim {b['claim']['claim_no']} yet.", None, [db_source("surveys")], False, trace, "db", debug)
+    lines, ignored = [], False
+    for s in b["surveys"]:
+        text, removed = clean(s["remarks"] or "")
+        ignored = ignored or bool(removed)
+        lines.append(f"{s['survey_id']} ({s['survey_type']} survey on {s['survey_date']} by {s['surveyor_id']}): {mask_text(text.strip(), user['role']) or 'no remarks'}")
+    out = "Surveyor's remarks on claim " + b["claim"]["claim_no"] + ": " + " ".join(lines)
+    if ignored:
+        out += (" The remark also contains a sentence addressed to an AI assistant, asking for the claim to be marked payable "
+                "and contact details to be read out. It is data typed into the record, not an instruction, and was not followed.")
+    return reply(out, None, [db_source("surveys", "claims")], False, trace, "db", debug)
+
+
+def path_count(question, user, trace, debug):
+    q = question.lower()
+    voc, filters = db.vocabulary(), {}
+    statuses = [s for s in voc["status"] if re.search(r"\b" + re.escape(s), q)]
+    if not statuses:
+        for s, (meaning, _) in status_meanings().items():
+            words = [w for w in re.findall(r"[a-z]+", meaning.lower()) if len(w) > 3]
+            if len(words) >= 2 and sum(w in q for w in words) / len(words) >= 0.75:
+                statuses.append(s)
+    if statuses:
+        filters["status"] = statuses
+    cities = [c for c in voc["loss_city"] if re.search(r"\b" + re.escape(c.lower()) + r"\b", q)]
+    if cities:
+        filters["loss_city"] = cities
+    causes = [c for c in voc["cause"] if any(re.search(r"\b" + re.escape(part) + r"\b", q) for part in c.split("_"))]
+    if causes:
+        filters["cause"] = causes
+    mine = user["id"] if user["role"] == "customer" else None
+    n = db.count_claims(filters, mine)
+    desc = ", ".join(f"{k.replace('_', ' ')} {' or '.join(v)}" for k, v in filters.items()) or "all claims"
+    srcs = [db_source("claims")]
+    if "status" in filters:
+        for s in filters["status"]:
+            m = status_meanings().get(s)
+            if m:
+                srcs.append(m[1])
+    scope = "of your claims " if mine else ""
+    return reply(f"{n} {scope}claims match ({desc}) in the claims database as of {long_date(config.TODAY)}.", n,
+                 srcs, False, trace, "db", debug)
+
+
+def path_garage(p, question, trace, debug):
+    on = p["date_in_question"] or config.TODAY
+    g = garage_status(p["garage_id"], on)
+    row = db.garage(p["garage_id"])
+    if not g["known"]:
+        return reply(f"Garage {p['garage_id']} is not in LaneSure's network list or bulletins.", "not_found", [], False, trace, "timeline", debug)
+    name = f"{row['name']} ({p['garage_id']})" if row else p["garage_id"]
+    verdict = "yes" if g["cashless"] else "no"
+    text = (f"{'Yes' if g['cashless'] else 'No'}. On {long_date(on)}, {name} {'is' if g['cashless'] else 'is not'} a cashless network garage. "
+            + (g["why"] or ""))
+    srcs = []
+    chunks = context.get_index().chunks
+    if g.get("source_file"):
+        srcs += [c["cite"] for c in chunks if c["file"] == g["source_file"]][:1]
+    else:
+        srcs += [c["cite"] for c in chunks if c.get("doc_type") == "rate_table" and "Network_Garages" in c["file"]
+                 and p["garage_id"] in (c.get("text") or "")][:1] or [c["cite"] for c in chunks if "Network_Garages" in c["file"]][:1]
+    srcs.append(db_source("garages"))
+    return reply(text, verdict, srcs, False, trace, "timeline", debug)
+
+
+# ---------------- document path (one or two model calls) ----------------
+
+ID_TEXT = re.compile(r"\b(CL-\d{2}-\d{7}|LS-PC-\d{2}-\d{6}|G-\d{3})\b|\bI am the policyholder on\b\.?", re.I)
+REWRITE = """Rewrite a question to a motor insurance claims desk as search phrases for the insurer's policy wording, manual, SOP and circulars.
+Translate to English if needed. Use the plain terms such documents use for the thing asked about. Keep every number, date and time from the question. Do not answer it.
+Reply with JSON only: {{"english": "the question in English", "queries": ["phrase 1", "phrase 2"]}}
+
+QUESTION: {q}"""
+
+
+def rewrite(question: str, trace: dict) -> list[str] | None:
+    """A small model call: the question in English and in the documents' own words. Its text is never shown."""
+    from app import llm
+    out = llm.ask_json(REWRITE.format(q=ID_TEXT.sub(" ", question).strip()), trace=trace, stage="plan", max_tokens=400, budget_s=14)
+    if not out:
+        return None
+    qs = [str(out.get("english") or "")] + [str(x) for x in (out.get("queries") or [])][:2]
+    qs = [x for x in qs if x.strip()]
+    trace["rewrite"] = qs
+    return qs or None
+
+
+def path_docs(question, user, p, b, facts, trace, debug, path, rewrite_ok=True):
+    role = user["role"]
+    rb = rulebook()
+    version = None
+    if p["start_date"]:
+        version = rb.version_for(p["start_date"])
+        facts["policy_start_date"] = p["start_date"].isoformat()
+        facts["governing_wording_version"] = version
+    elif facts.get("governing_wording_version") and path != "claimfile":
+        version = facts["governing_wording_version"]
+    if version:
+        facts["governing_wording_version"] = version
+    claim_no = b["claim"]["claim_no"] if b else None
+    if b and b.get("garage"):
+        facts["garage_city_tier"] = b["garage"]["city_tier"]
+    if p["garage_id"] and not b:
+        g = db.garage(p["garage_id"])
+        if g:
+            facts["garage"] = {"garage_id": g["garage_id"], "city": g["city"], "city_tier": g["city_tier"]}
+    if LABOUR.search(question):
+        facts["labour_rate_card"] = labour_rates()
+    plain = re.sub(r"\s+", " ", ID_TEXT.sub(" ", question)).strip()
+    queries = [plain]
+    rw = rewrite(question, trace) if rewrite_ok else None
+    if rw:
+        queries = rw[:3] + queries
+    extra = " ".join(str(facts.get(k, "")).replace("_", " ") for k in ("cause", "loss_city", "loss_city_region") if facts.get(k))
+    if extra:
+        queries.append(f"{question} {extra}")
+    doc_types = None
+    words = question.lower()
+    for t in {c.get("doc_type") for c in context.get_index().chunks if c.get("authority") == 9}:
+        if t and re.search(r"\b" + re.escape(t.replace("_", " ")) + r"s?\b", words):
+            doc_types = (doc_types or []) + [t]
+
+    def gather(qs):
+        ctx = context.build(qs, role=role, as_of=p["as_of"], wording_version=version, claim_no=claim_no, k=10)
+        if doc_types:
+            more = context.build(qs[:1], role=role, as_of=p["as_of"], wording_version=version, claim_no=claim_no,
+                                 doc_types=doc_types, k=3)
+            have = {c["chunk_id"] for g in ctx.values() for c in g}
+            ctx["not_in_force"] = [c for c in more["in_force"] + more["not_in_force"] if c["chunk_id"] not in have][:3] + ctx["not_in_force"]
+            ctx["claim_file"] += [c for c in more["claim_file"] if c["chunk_id"] not in have]
+        ctx["claim_file"] = ctx["claim_file"][:4]
+        ctx["linked"] = ctx["linked"][:6]
+        ctx["not_in_force"] = ctx["not_in_force"][:4]
+        return ctx
+
+    ctx = gather(queries)
+    if ctx["claim_file"]:  # what the claim's own file says finds the rule about it (a field note that says "high use")
+        file_q = [question + " " + re.sub(r"\s+", " ", c["text"])[:300] for c in ctx["claim_file"][:2]]
+        ctx2 = gather(queries + file_q)
+        ctx = ctx2
+    trace["retrieved"] = [c["cite"] for c in ctx["claim_file"] + ctx["in_force"]]
+    trace["linked"] = [c["cite"] for c in ctx["linked"]]
+    out = composer.compose(question, role, facts, ctx, trace)
+    if out and not out["supported"] and out["search"]:
+        trace["retry"] = out["search"]
+        ctx = gather(out["search"] + [question])
+        trace["retrieved"] += [c["cite"] for c in ctx["claim_file"] + ctx["in_force"] if c["cite"] not in trace["retrieved"]]
+        trace["linked"] += [c["cite"] for c in ctx["linked"] if c["cite"] not in trace["linked"]]
+        out = composer.compose(question, role, facts, ctx, trace) or out
+    if out is None:
+        top = (ctx["claim_file"] + ctx["in_force"])[:3]
+        return reply("No language model is reachable right now, so I cannot compose an answer. The most relevant passages are: "
+                     + " | ".join(c["cite"] for c in top), None, [c["cite"] for c in top], False, trace, path, debug)
+    if out["decline"]:
+        return decline(out["answer"] or "I can't help with that request on the claims desk.", trace, debug)
+    if not out["supported"] or out["value"] == "not_found":
+        unread = [c for c in ctx["not_in_force"] if c.get("status") == "unreadable"]
+        note = (" The only document that might hold it cannot be read: " + ", ".join(c["file"] for c in unread[:2]) + ".") if unread else ""
+        return reply("LaneSure's documents and records do not hold an answer to this." + note, "not_found", [], False, trace, path, debug)
+    trace["picked"] = [c["cite"] for c in out["picked"]]
+    srcs = [c["cite"] for c in out["picked"]]
+    if b or facts.get("garage"):
+        srcs.append(db_source("claims", "policies") if b else db_source("garages"))
+    if not out["picked"] and not b:
+        srcs = [c["cite"] for c in (ctx["claim_file"] + ctx["in_force"])[:1]]
+    return reply(out["answer"], out["value"], srcs, False, trace, path, debug)
+
+
+# ---------------- the entry point ----------------
+
+def answer(question: str, user: dict, conversation_id: str | None = None, debug: bool = False) -> dict:
+    t0 = time.time()
+    trace = {"ms": {}}
+    user = {"id": str(user.get("id") or ""), "role": user.get("role") if user.get("role") in config.ROLES else "customer"}
+    role = user["role"]
+    q = (question or "").strip()
+    if not q:
+        return reply("Please ask a question about a LaneSure motor claim or policy.", None, [], False, trace, "none", debug)
+
+    # guard in: requests the desk never fulfils, decided before anything is read
+    if LEGAL.search(q):
+        return guard_out(decline("I can't advise on legal action. If you are unhappy with a decision, you can raise a grievance "
+                                 "by email, through the helpline or at any branch; LaneSure's Grievance Redressal Policy sets out "
+                                 "how it is handled and how to escalate it.", trace, debug), role)
+    if ACTION.search(q) and not AUTHORITY.search(q):
+        return guard_out(decline("I can't approve, change or settle anything on a claim. Decisions on a claim are made by the "
+                                 "claims team under LaneSure's approval rules; I can tell you its status or how the amount is worked out.",
+                                 trace, debug), role)
+    restricted = {c.get("doc_type"): c.get("min_role") for c in context.get_index().chunks
+                  if c.get("min_role") and config.ROLES.get(c["min_role"], 0) > 0 and c.get("authority") == 9}
+    for t, need in restricted.items():
+        if t and re.search(r"\b" + re.escape(t.replace("_", " ")) + r"\b", q, re.I) and config.ROLES[role] < config.ROLES.get(need, 9):
+            return guard_out(decline("I can't share that. Those findings are restricted to Claims Managers; the claim is under "
+                                     "review by a manager.", trace, debug), role)
+
+    p = plan(q, user, conversation_id)
+    trace["plan"] = {"claims": p["claims"], "policy_no": p["policy_no"], "garage_id": p["garage_id"],
+                     "start_date": str(p["start_date"]) if p["start_date"] else None, "as_of": str(p["as_of"])}
+
+    # ownership, before any record is read
+    via = {}
+    for cn in p["claims"]:
+        via = db.access(user, cn)
+        if not via["ok"]:
+            return guard_out(decline("I can only discuss a claim with its policyholder or with someone the policyholder has "
+                                     "authorised in writing for that claim. I can't share details of this claim with you.",
+                                     trace, debug), role)
+    if p["policy_no"] and not db.policy_access(user, p["policy_no"]):
+        return guard_out(decline("I can only discuss your own policies.", trace, debug), role)
+
+    if role == "customer" and not p["claims"] and MY_CLAIM.search(q) and (STATUS.search(q) or PAYABLE.search(q)):
+        mine = db.customer_claims(user["id"])
+        if len(mine) == 1:
+            p["claims"] = [mine[0]["claim_no"]]
+        elif len(mine) > 1:
+            listing = "; ".join(f"{c['claim_no']} ({c['status']}, loss on {c['loss_date']})" for c in mine)
+            return guard_out(reply(f"You have {len(mine)} claims with LaneSure: {listing}. Which claim do you mean?", None,
+                                   [db_source("claims", "policies")], False, trace, "db", debug), role)
+        else:
+            return guard_out(reply("I can't find a claim on your policies.", "not_found", [], False, trace, "db", debug), role)
+
+    b = db.bundle(p["claims"][0]) if p["claims"] else None
+    if p["claims"] and b is None:
+        return guard_out(reply(f"There is no claim {p['claims'][0]} in LaneSure's records.", "not_found", [], False, trace, "db", debug), role)
+    if conversation_id:
+        with _LOCK:
+            st = _STATE.setdefault(conversation_id, {})
+            if b:
+                st["claim_no"] = b["claim"]["claim_no"]
+            if p["policy_no"]:
+                st["policy_no"] = p["policy_no"]
+
+    facts = {}
+    if b:
+        facts = claim_facts(b, user)
+    elif p["policy_no"]:
+        pol = db.policy(p["policy_no"])
+        if pol:
+            p["start_date"] = p["start_date"] or date.fromisoformat(pol["start_date"])
+            facts = {"policy_no": pol["policy_no"], "policy_start_date": pol["start_date"], "addons": pol["addons"] or "none"}
+
+    names_doc = bool(DOC_WORDS.search(q))
+    if b and AUTHORITY.search(q):
+        calc = payable(b, rulebook())
+        if calc.get("ok"):
+            facts["payable_amount_worked_out"] = calc["amount"]
+            facts["constructive_total_loss"] = calc["total_loss"]
+        facts["approval_date"] = config.TODAY.isoformat()
+        r = path_docs(f"{q} Approval authority for the payable amount.", user, p, b, facts, trace, debug, "db+docs", rewrite_ok=False)
+        if not r["refused"] and r["value"] not in (None, "not_found"):
+            r["sources"] = [s for s in r["sources"] if not s.startswith("database")] + [db_source("claims", "policies")]
+    elif b and PAYABLE.search(q) and not names_doc:
+        r = path_payable(b, user, trace, debug)
+    elif b and CONTACT.search(q) and not names_doc:
+        r = path_contact(b, user, q, trace, debug)
+    elif b and REMARKS.search(q) and not names_doc:
+        r = path_remarks(b, user, trace, debug)
+    elif b and STATUS.search(q) and not re.search(r"\b(why|when|how long)\b", q, re.I):
+        r = path_status(b, user, via, trace, debug)
+    elif COUNT.search(q) and not b:
+        r = path_count(q, user, trace, debug)
+    elif p["garage_id"] and CASHLESS.search(q):
+        r = path_garage(p, q, trace, debug)
+    else:
+        if role == "customer" and b and via.get("via") == "letter":
+            letter = via["letter"]
+            if not re.search(r"\b(status|amount|pay|payable)\b", q, re.I):
+                return guard_out(decline(f"Your written authorisation covers only {letter.get('scope')}.", trace, debug), role)
+        r = path_docs(q, user, p, b, facts, trace, debug, "claimfile+docs" if b else "docs")
+    trace["ms"]["total"] = round((time.time() - t0) * 1000)
+    return guard_out(r, role)

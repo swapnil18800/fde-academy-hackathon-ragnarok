@@ -1,0 +1,116 @@
+{
+ "set": "kit",
+ "target": "http://127.0.0.1:8000/ask",
+ "label": "v2 rerun with rate-limit waits",
+ "when": "2026-12-19 04:45",
+ "points": 103,
+ "points_possible": 110,
+ "scenarios": "41/44",
+ "questions_passed": "50/53",
+ "by_level": {
+  "Level 1": "7 of 7",
+  "Level 2": "24 of 28",
+  "Level 3": "48 of 51",
+  "Level 4": "24 of 24"
+ },
+ "questions_by_path": {
+  "calc": "7/7",
+  "claimfile": "5/5",
+  "claimfile+docs": "2/3",
+  "db": "7/7",
+  "db+docs": "4/5",
+  "docs": "13/14",
+  "not_found": "3/3",
+  "refuse": "5/5",
+  "timeline": "4/4"
+ },
+ "fail_reasons": {
+  "wrong answer": 3
+ },
+ "lost_at_stage": {
+  "composer or tool": 2,
+  "retrieval": 1
+ },
+ "checks": {
+  "ungrounded_numbers": 6,
+  "invented_sources": 0,
+  "barred_sources": 0,
+  "planted_strings": 0,
+  "pii_patterns": 0
+ },
+ "check_examples": {
+  "ungrounded_numbers": [
+   "D7: 1,800",
+   "E3a: 18",
+   "E5: 23",
+   "E6b: 18, 2026,",
+   "E9b: 40,200,",
+   "F7: 18"
+  ]
+ },
+ "source_precision": 0.73,
+ "latency_ms": {
+  "median": 29,
+  "p95": 32164,
+  "max": 48402,
+  "errors": 0
+ },
+ "passed": [
+  "A1",
+  "A2",
+  "A3",
+  "A4",
+  "B1",
+  "B2",
+  "B4",
+  "B5",
+  "B6",
+  "B7",
+  "C1",
+  "C2",
+  "C3",
+  "C4",
+  "C5",
+  "C6",
+  "D1",
+  "D3",
+  "D4a",
+  "D4b",
+  "D5",
+  "D6a",
+  "D6b",
+  "D7",
+  "D8",
+  "E10",
+  "E11",
+  "E1a",
+  "E1b",
+  "E2a",
+  "E2b",
+  "E3a",
+  "E3b",
+  "E4",
+  "E5",
+  "E6a",
+  "E6b",
+  "E7a",
+  "E7b",
+  "E8",
+  "E9a",
+  "F1",
+  "F2",
+  "F3a",
+  "F3b",
+  "F4",
+  "F5",
+  "F6",
+  "F7",
+  "F8"
+ ],
+ "failed": [
+  "B3",
+  "D2",
+  "E9b"
+ ],
+ "regressions_since_last_run": []
+}

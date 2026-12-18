@@ -1,3 +1,6 @@
 when,set,target,label,points,possible,questions_passed,median_ms,errors
 2026-12-19 04:02,kit,eval/results/answers_kit_latest.jsonl,baseline: kit starter on the live URL,6,110,5/53,7370,0
 2026-12-19 04:06,extra,https://13-233-31-18.sslip.io/ask,baseline: kit starter on the live URL,2,29,1/14,3645,0
+2026-12-19 04:32,kit,http://127.0.0.1:8000/ask,pipeline v1 local,101,110,49/53,1296,0
+2026-12-19 04:36,kit,http://127.0.0.1:8000/ask,v2: rewrite; id-free queries; precedence rule; sibling clauses,59,110,32/53,14,0
+2026-12-19 04:45,kit,http://127.0.0.1:8000/ask,v2 rerun with rate-limit waits,103,110,50/53,29,0
