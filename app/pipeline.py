@@ -233,9 +233,9 @@ def path_payable(b, user, trace, debug):
         head += f" The record shows {fmt(c['payable_amount'])}; the amount above is worked out from the wording."
     if user["role"] == "customer" and c["status"] not in ("approved", "settled"):
         head += " This is the amount under the policy terms; it is final only once the claim is approved."
-    body = " ".join(s + ";" for s in r["steps"][:-1]) + " " + r["steps"][-1] + "."
-    notes = (" " + " ".join(r["notes"])) if r["notes"] else ""
-    return reply(f"{head} Working: {body}{notes}", r["amount"], r["cites"] + [db_source("claims", "claim_items", "policies")],
+    body = "\n".join("• " + s for s in r["steps"])
+    notes = ("\n" + " ".join(r["notes"])) if r["notes"] else ""
+    return reply(f"{head}\nWorking:\n{body}{notes}", r["amount"], r["cites"] + [db_source("claims", "claim_items", "policies")],
                  False, trace, "calc", debug)
 
 

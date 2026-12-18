@@ -1,0 +1,309 @@
+"""The web app's API, under /api. Role-based access is enforced here, on the server, for every call.
+
+- Sign-in: the browser sends only a user id. The role is looked up in the claims database (staff.role, or a
+  customer record), never taken from the browser. The server returns a token signed with HMAC-SHA256 that
+  carries the id, role and expiry; every other /api call checks it. (Demo sign-in: no password, as the brief
+  treats the user as already signed in. A real deployment puts SSO in front of /api/login.)
+- Customers see their own claims, the policy-facing documents and their own claim files. Executives see every
+  claim with contact details masked. Managers see everything, including fraud flags and restricted files.
+- Everything is read-only. POST /ask (the judged contract) is unchanged and lives in app.py.
+"""
+from __future__ import annotations
+
+import base64
+import hashlib
+import hmac
+import json
+import os
+import re
+import secrets
+import time
+
+from fastapi import APIRouter, Depends, Header, HTTPException, Request
+from pydantic import BaseModel
+
+from app import config, context, pipeline
+from app.tools import db
+from app.tools.calc import payable
+
+router = APIRouter(prefix="/api")
+SECRET = (os.environ.get("APP_SECRET") or secrets.token_hex(32)).encode()
+TOKEN_TTL = 8 * 3600
+STAFF_ROLES = {"claims_executive": "claims_executive", "claims_manager": "claims_manager", "head_of_claims": "claims_manager"}
+CUSTOMER_DOC_TYPES = {"wording", "addon_wording", "faq", "brochure"}  # what a policyholder is given
+CUSTOMER_FILE_HINTS = ("Grievance_Redressal_Policy",)                 # the complaints policy is public too
+RESULTS = config.ROOT / "eval" / "results"
+
+
+# ---------------- tokens ----------------
+
+def _b64(b: bytes) -> str:
+    return base64.urlsafe_b64encode(b).decode().rstrip("=")
+
+
+def _unb64(s: str) -> bytes:
+    return base64.urlsafe_b64decode(s + "=" * (-len(s) % 4))
+
+
+def issue(user: dict) -> str:
+    body = _b64(json.dumps({**user, "exp": int(time.time()) + TOKEN_TTL}).encode())
+    sig = _b64(hmac.new(SECRET, body.encode(), hashlib.sha256).digest())
+    return f"{body}.{sig}"
+
+
+def current_user(authorization: str = Header(default="")) -> dict:
+    token = authorization.removeprefix("Bearer ").strip()
+    try:
+        body, sig = token.split(".")
+        good = _b64(hmac.new(SECRET, body.encode(), hashlib.sha256).digest())
+        if not hmac.compare_digest(sig, good):
+            raise ValueError
+        user = json.loads(_unb64(body))
+        if user["exp"] < time.time():
+            raise ValueError
+        return user
+    except Exception:  # noqa: BLE001
+        raise HTTPException(status_code=401, detail="Please sign in again.")
+
+
+def staff_only(user: dict = Depends(current_user)) -> dict:
+    if user["role"] == "customer":
+        raise HTTPException(status_code=403, detail="This view is for claims staff.")
+    return user
+
+
+def lookup(user_id: str) -> dict | None:
+    uid = user_id.strip().upper()
+    s = db.one("SELECT staff_id, full_name, role, city FROM staff WHERE staff_id = ?", (uid,))
+    if s and s["role"] in STAFF_ROLES:
+        return {"id": s["staff_id"], "name": s["full_name"], "role": STAFF_ROLES[s["role"]], "title": s["role"].replace("_", " ").title(), "city": s["city"]}
+    c = db.one("SELECT customer_id, full_name, city FROM customers WHERE customer_id = ?", (uid,))
+    if c:
+        return {"id": c["customer_id"], "name": c["full_name"], "role": "customer", "title": "Policyholder", "city": c["city"]}
+    return None
+
+
+# ---------------- sign-in ----------------
+
+class Login(BaseModel):
+    user_id: str
+
+
+@router.get("/personas")
+def personas():
+    """Demo accounts for the sign-in screen: staff from the staff table, and customers who appear in the scenarios."""
+    staff = [lookup(r["staff_id"]) for r in db.rows(
+        "SELECT staff_id FROM staff WHERE role IN ('claims_executive','claims_manager','head_of_claims') ORDER BY role, staff_id")]
+    picked = []
+    p = config.ROOT / "kit" / "scenarios" / "questions.jsonl"
+    if p.exists():
+        for line in open(p, encoding="utf-8"):
+            u = json.loads(line).get("user", {})
+            if u.get("role") == "customer" and u.get("id") not in picked:
+                picked.append(u["id"])
+    customers = [x for x in (lookup(i) for i in picked) if x]
+    order = {"ST-003": 0, "ST-031": 0}
+    staff.sort(key=lambda s: (s["role"], order.get(s["id"], 1), s["id"]))
+    return {"customers": customers[:12], "executives": [s for s in staff if s["role"] == "claims_executive"][:8],
+            "managers": [s for s in staff if s["role"] == "claims_manager"]}
+
+
+@router.post("/login")
+def login(req: Login):
+    user = lookup(req.user_id)
+    if not user:
+        raise HTTPException(status_code=404, detail="No LaneSure customer or claims staff member has that ID.")
+    return {"token": issue(user), "user": user}
+
+
+@router.get("/me")
+def me(user: dict = Depends(current_user)):
+    return user
+
+
+# ---------------- assistant ----------------
+
+class WebAsk(BaseModel):
+    question: str
+    conversation_id: str | None = None
+
+
+@router.post("/ask")
+def web_ask(req: WebAsk, user: dict = Depends(current_user)):
+    staff = user["role"] != "customer"
+    r = pipeline.answer(req.question, {"id": user["id"], "role": user["role"]}, req.conversation_id, debug=True)
+    if not staff:
+        r.pop("trace", None)  # how the answer was found is shown to staff only
+    return r
+
+
+@router.post("/transcribe")
+async def web_transcribe(request: Request, user: dict = Depends(current_user)):
+    from app.app import transcribe
+    return await transcribe(request)
+
+
+@router.get("/examples")
+def examples(user: dict = Depends(current_user)):
+    out = []
+    p = config.ROOT / "kit" / "scenarios" / "questions.jsonl"
+    for line in open(p, encoding="utf-8"):
+        q = json.loads(line)
+        u = q.get("user", {})
+        if u.get("role") != user["role"] or q.get("conversation_id"):
+            continue  # follow-ups make sense only after their first question
+        names_record = bool(re.search(r"\b(CL-\d{2}-\d{7}|LS-PC-\d{2}-\d{6})\b", q["question"]))
+        if user["role"] == "customer" and names_record and u.get("id") != user["id"]:
+            continue  # another customer's claim: this person would be declined
+        out.append({"id": q["id"], "question": q["question"]})
+    if user["role"] == "customer":
+        mine = db.customer_claims(user["id"])
+        if mine:
+            out.insert(0, {"id": "own", "question": f"What is the status of my claim {mine[0]['claim_no']}?"})
+            out.insert(1, {"id": "own2", "question": f"How much will LaneSure pay on my claim {mine[0]['claim_no']}?"})
+    seen, uniq = set(), []
+    for e in out:
+        if e["question"] not in seen:
+            seen.add(e["question"])
+            uniq.append(e)
+    return uniq[:14]
+
+
+# ---------------- claims ----------------
+
+def _claim_row(r: dict) -> dict:
+    return {k: r.get(k) for k in ("claim_no", "policy_no", "loss_date", "intimation_date", "cause", "loss_city", "status",
+                                  "estimate_amount", "payable_amount", "mode", "garage_id", "last_updated")}
+
+
+@router.get("/claims")
+def claims(q: str = "", status: str = "", user: dict = Depends(current_user)):
+    if user["role"] == "customer":
+        rows = db.rows("SELECT c.* FROM claims c JOIN policies p USING(policy_no) WHERE p.customer_id = ? "
+                       "ORDER BY c.intimation_date DESC", (user["id"],))
+        return {"claims": [_claim_row(r) for r in rows], "total": len(rows), "scope": "your claims"}
+    where, args = [], []
+    if q.strip():
+        where.append("(c.claim_no LIKE ? OR c.policy_no LIKE ? OR c.loss_city LIKE ? OR c.garage_id LIKE ?)")
+        args += [f"%{q.strip()}%"] * 4
+    if status:
+        where.append("c.status = ?")
+        args.append(status)
+    sql = "SELECT c.* FROM claims c" + (" WHERE " + " AND ".join(where) if where else "")
+    total = db.one(sql.replace("SELECT c.*", "SELECT COUNT(*) n"), tuple(args))["n"]
+    rows = db.rows(sql + " ORDER BY c.last_updated DESC, c.claim_no LIMIT 60", tuple(args))
+    counts = {r["status"]: r["n"] for r in db.rows("SELECT status, COUNT(*) n FROM claims GROUP BY status")}
+    return {"claims": [_claim_row(r) for r in rows], "total": total, "scope": "all claims", "by_status": counts}
+
+
+@router.get("/claims/{claim_no}")
+def claim_detail(claim_no: str, user: dict = Depends(current_user)):
+    acc = db.access({"id": user["id"], "role": user["role"]}, claim_no)
+    if not acc.get("exists"):
+        raise HTTPException(status_code=404, detail="No such claim.")
+    if not acc["ok"]:
+        raise HTTPException(status_code=403, detail="You can see only claims on your own policies, or ones you are authorised for in writing.")
+    b = db.bundle(claim_no)
+    manager = user["role"] == "claims_manager"
+    cu = b["customer"] or {}
+    from app.ingest.sanitize import clean
+    surveys = []
+    for s in b["surveys"]:
+        text, removed = clean(s["remarks"] or "")
+        surveys.append({**s, "remarks": pipeline.mask_text(text, user["role"]), "instruction_removed": bool(removed)})
+    calc = payable(b, pipeline.rulebook())
+    out = {
+        "claim": {**_claim_row(b["claim"]), "fraud_flag": b["claim"]["fraud_flag"] if manager else None,
+                  "rejection_reason": b["claim"].get("rejection_reason"), "approver_id": b["claim"].get("approver_id")},
+        "policy": {k: b["policy"].get(k) for k in ("policy_no", "start_date", "end_date", "wording_version", "make", "model",
+                                                   "engine_cc", "registration_no", "registration_date", "idv",
+                                                   "voluntary_deductible", "addons", "ncb_pct")},
+        "policyholder": {"name": cu.get("full_name"), "city": cu.get("city"),
+                         "phone": cu.get("phone") if manager else db.mask(cu.get("phone")),
+                         "email": cu.get("email") if manager else db.mask(cu.get("email")),
+                         "masked": not manager},
+        "garage": b["garage"], "items": b["items"], "surveys": surveys, "payments": b["payments"],
+        "payable": {k: calc.get(k) for k in ("ok", "amount", "version", "total_loss", "steps", "notes", "cites")},
+        "access": acc.get("why"),
+        "files": [{"cite": c["cite"], "file": c["file"], "doc_type": c.get("doc_type")} for c in _visible_chunks(user)
+                  if c.get("claim_no") == b["claim"]["claim_no"]],
+    }
+    return out
+
+
+# ---------------- documents ----------------
+
+def _customer_claims(user) -> set[str]:
+    return {r["claim_no"] for r in db.customer_claims(user["id"])} if user["role"] == "customer" else set()
+
+
+def _visible_chunks(user: dict, include_excluded: bool = False) -> list[dict]:
+    """The same rules the assistant applies: insurer, role, claim ownership, and for customers only the
+    documents a policyholder is given."""
+    context.prepare()
+    role = user["role"]
+    mine = _customer_claims(user)
+    out = []
+    for c in context.get_index().chunks:
+        if c.get("status") == "unreadable" and not c.get("retrievable", True):
+            continue  # a stub whose file was opened in memory: the opened text replaces it
+        if config.ROLES.get(c.get("min_role") or "customer", 9) > config.ROLES[role]:
+            continue
+        excluded = not c.get("retrievable", True) or (c.get("insurer") or "LaneSure") != "LaneSure"
+        if excluded and (role == "customer" or not include_excluded):
+            continue
+        if c.get("claim_no") and role == "customer" and c["claim_no"] not in mine:
+            continue
+        if role == "customer" and not c.get("claim_no") and c.get("doc_type") not in CUSTOMER_DOC_TYPES \
+                and not any(h in c["file"] for h in CUSTOMER_FILE_HINTS):
+            continue
+        out.append(c)
+    return out
+
+
+def _why_excluded(c: dict) -> str | None:
+    if (c.get("insurer") or "LaneSure") != "LaneSure":
+        return f"another insurer's document ({c.get('insurer')})"
+    if not c.get("retrievable", True):
+        return "archive or draft: has no effect (Manual 2.5)" if c.get("status") in ("draft", "archive") else "not used for answers"
+    return None
+
+
+@router.get("/documents")
+def documents(user: dict = Depends(current_user)):
+    files: dict[str, dict] = {}
+    for c in _visible_chunks(user, include_excluded=True):
+        f = files.setdefault(c["file"], {"file": c["file"], "path": c.get("path"), "doc_type": c.get("doc_type"),
+                                         "version": c.get("version"), "authority": c.get("authority"),
+                                         "statuses": {}, "chunks": 0, "effective_from": c.get("effective_from"),
+                                         "modality": c.get("modality"), "excluded": _why_excluded(c),
+                                         "restricted": (c.get("min_role") or "customer") != "customer",
+                                         "claim_no": c.get("claim_no")})
+        f["chunks"] += 1
+        f["statuses"][c.get("status")] = f["statuses"].get(c.get("status"), 0) + 1
+    return sorted(files.values(), key=lambda f: (bool(f["excluded"]), f.get("authority") or 9, f["file"]))
+
+
+@router.get("/documents/{name:path}")
+def document(name: str, user: dict = Depends(current_user)):
+    chunks = [c for c in _visible_chunks(user, include_excluded=True) if c["file"] == name]
+    if not chunks:
+        raise HTTPException(status_code=404, detail="That document is not available to you.")
+    keys = ("chunk_id", "cite", "locator", "section", "status", "version", "effective_from", "effective_to", "authority",
+            "refs", "supersedes", "region", "min_role", "claim_no", "modality", "reader", "flags")
+    return {"file": name, "excluded": _why_excluded(chunks[0]),
+            "chunks": [{**{k: c.get(k) for k in keys}, "text": pipeline.mask_text(c.get("text") or "", user["role"])}
+                       for c in chunks]}
+
+
+# ---------------- evaluation ----------------
+
+@router.get("/evals")
+def evals(user: dict = Depends(staff_only)):
+    from app.app import evals as saved
+    return saved()
+
+
+@router.get("/status-meanings")
+def statuses(user: dict = Depends(current_user)):
+    return {s: m for s, (m, _) in pipeline.status_meanings().items()}

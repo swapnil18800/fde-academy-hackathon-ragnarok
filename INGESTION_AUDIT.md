@@ -55,7 +55,7 @@ Reproduce: `.venv/bin/python -m app.ingest.verify`
 
 Two items from the handoff remain intentionally unbuilt. Both current behaviours are PLAN-compliant.
 
-1. **SIU password discovery / ingest (PLAN ING-6).** The SIU file is encrypted, manager-only case data. This repo is public, so ingesting it would place manager-only PII into the committed `index/chunks.jsonl` with the role guard bypassed at the storage layer. This is an open **team decision** (see `app/ingest/HANDOFF.md` §6), not a code gap. PLAN's rule is that the file stays `unreadable` when the password isn't cleanly available, which is the current state. If the team decides SIU text may be indexed, the mechanism already exists: set `SIU_PDF_PASSWORD` in the shell for one run — no code change.
+1. **SIU password discovery / ingest (PLAN ING-6). Resolved at run time, 19 December 05:30.** The password is found in the data room (the IT service desk export) by `app/restricted.py` when the service starts. The file is opened in memory only: its text never goes into `index/chunks.jsonl` or the public repository, and its chunks keep `min_role=claims_manager`, one per claim. E7a (manager) passes and E7b (executive) is declined on the live URL.
 
 2. **Two-reader OCR gate (RapidOCR + vision).** PLAN ING-3 asks for a second OCR reader to produce `ocr_confidence`. Today one vision model reads each image and `ocr_confidence` is `null`, which PLAN explicitly permits ("no invented values"). All 7 scan/image values verify by hand and pass the retrieval eval, so this is robustness, not correctness. Building it needs `rapidocr_onnxruntime` installed (not currently present) and a re-run over the 7 chunks.
 

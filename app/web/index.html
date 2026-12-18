@@ -3,353 +3,619 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>LaneSure Claims Desk Assistant</title>
+<title>LaneSure Claims Desk</title>
 <style>
-  :root {
-    --bg: #f6f7f9; --panel: #ffffff; --ink: #14181f; --muted: #5d6675; --line: #e3e6eb;
-    --accent: #1f5eff; --accent-soft: #e8efff; --ok: #0f8a5f; --ok-soft: #e3f5ec;
-    --warn: #a35b00; --warn-soft: #fff1dc; --bad: #b42318; --bad-soft: #fdeceb;
-    --radius: 12px; --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  }
-  @media (prefers-color-scheme: dark) {
-    :root { --bg: #0f1216; --panel: #171b21; --ink: #e8ebf0; --muted: #9aa3b2; --line: #2a303a;
-      --accent: #6b93ff; --accent-soft: #1c2538; --ok: #45c08f; --ok-soft: #14271f; --warn: #f0a648;
-      --warn-soft: #2b2112; --bad: #ff7b72; --bad-soft: #2d1716; }
-  }
-  * { box-sizing: border-box; }
-  body { margin: 0; font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--ink); }
-  header { display: flex; align-items: center; gap: 14px; padding: 14px 24px; border-bottom: 1px solid var(--line); background: var(--panel); position: sticky; top: 0; z-index: 2; }
-  header h1 { font-size: 16px; margin: 0; font-weight: 650; }
-  header .sub { color: var(--muted); font-size: 13px; }
-  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); display: inline-block; margin-right: 6px; }
-  .dot.on { background: var(--ok); }
-  nav { margin-left: auto; display: flex; gap: 4px; }
-  nav button { border: 0; background: none; color: var(--muted); padding: 8px 12px; border-radius: 8px; cursor: pointer; font: inherit; }
-  nav button.active { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
-  main { display: grid; grid-template-columns: 300px 1fr; gap: 20px; padding: 20px 24px; max-width: 1280px; margin: 0 auto; }
-  @media (max-width: 860px) {
-    main { grid-template-columns: 1fr; padding: 14px; }
-    header { flex-wrap: wrap; padding: 12px 14px; }
-    nav { margin-left: 0; width: 100%; }
-    .examples { max-height: 26vh; }
-  }
-  .src { overflow-wrap: anywhere; }
-  .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; }
-  .card h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 0 0 12px; font-weight: 600; }
-  label { font-size: 13px; color: var(--muted); display: block; margin: 10px 0 4px; }
-  select, input[type=text], textarea { width: 100%; font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
-  .roles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; background: var(--bg); padding: 4px; border-radius: 10px; border: 1px solid var(--line); }
-  .roles button { border: 0; background: none; padding: 7px 4px; border-radius: 7px; font: inherit; font-size: 12.5px; color: var(--muted); cursor: pointer; }
-  .roles button.active { background: var(--panel); color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,.12); font-weight: 600; }
-  .hint { font-size: 12px; color: var(--muted); margin-top: 8px; }
-  .examples { display: flex; flex-direction: column; gap: 6px; max-height: 46vh; overflow: auto; margin-top: 4px; }
-  .ex { text-align: left; border: 1px solid var(--line); background: var(--bg); border-radius: 8px; padding: 7px 9px; font: inherit; font-size: 12.5px; color: var(--ink); cursor: pointer; }
-  .ex:hover { border-color: var(--accent); }
-  .ex b { color: var(--accent); font-weight: 600; margin-right: 4px; }
-  .ex i { color: var(--muted); font-style: normal; }
-  .thread { display: flex; flex-direction: column; gap: 14px; min-height: 52vh; }
-  .q { align-self: flex-end; max-width: 80%; background: var(--accent); color: #fff; padding: 9px 13px; border-radius: 14px 14px 4px 14px; }
-  .q small { display: block; opacity: .8; font-size: 11.5px; }
-  .a { align-self: flex-start; max-width: 92%; width: 100%; }
-  .a .top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 8px; }
-  .pill { font-size: 12px; padding: 3px 9px; border-radius: 99px; font-weight: 600; background: var(--accent-soft); color: var(--accent); }
-  .pill.value { background: var(--ok-soft); color: var(--ok); font-size: 14px; }
-  .pill.refused { background: var(--warn-soft); color: var(--warn); }
-  .pill.nf { background: var(--bad-soft); color: var(--bad); }
-  .pill.path { background: var(--bg); color: var(--muted); font-weight: 500; border: 1px solid var(--line); }
-  .ms { font-size: 12px; color: var(--muted); margin-left: auto; }
-  .answer { white-space: pre-wrap; }
-  .sources { margin-top: 10px; display: flex; flex-wrap: wrap; gap: 6px; }
-  .src { font-family: var(--mono); font-size: 12px; padding: 4px 8px; border-radius: 6px; border: 1px solid var(--line); background: var(--bg); }
-  .src b { font-family: system-ui, sans-serif; font-weight: 650; color: var(--accent); }
-  .src.db { color: var(--ok); }
-  details { margin-top: 10px; font-size: 13px; }
-  details summary { cursor: pointer; color: var(--muted); }
-  details .tr { font-family: var(--mono); font-size: 12px; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 10px; margin-top: 6px; overflow-x: auto; }
-  .tr div { margin: 3px 0; } .tr span { color: var(--muted); }
-  .composer { display: flex; gap: 8px; align-items: flex-end; margin-top: 14px; position: sticky; bottom: 12px; }
-  .composer textarea { resize: none; min-height: 46px; max-height: 140px; }
-  .btn { border: 0; border-radius: 10px; padding: 0 16px; height: 46px; font: inherit; font-weight: 600; cursor: pointer; background: var(--accent); color: #fff; }
-  .btn.ghost { background: var(--panel); color: var(--ink); border: 1px solid var(--line); }
-  .btn.mic { width: 46px; padding: 0; font-size: 19px; }
-  .btn.mic.rec { background: var(--bad); color: #fff; animation: pulse 1.2s infinite; }
-  @keyframes pulse { 50% { opacity: .65; } }
-  .row { display: flex; gap: 14px; align-items: center; margin-top: 10px; font-size: 13px; color: var(--muted); }
-  .row input { margin-right: 5px; }
-  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
-  .stat .n { font-size: 26px; font-weight: 700; } .stat .l { font-size: 12.5px; color: var(--muted); }
-  table { width: 100%; border-collapse: collapse; font-size: 13px; }
-  th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
-  th { color: var(--muted); font-weight: 600; font-size: 12px; }
-  .bar { height: 8px; background: var(--bg); border-radius: 99px; overflow: hidden; border: 1px solid var(--line); }
-  .bar > i { display: block; height: 100%; background: var(--accent); }
-  .hidden { display: none !important; }
-  .flow { display: flex; flex-wrap: wrap; gap: 8px; align-items: stretch; }
-  .flow .step { flex: 1 1 150px; border: 1px solid var(--line); border-radius: 10px; padding: 10px; background: var(--bg); font-size: 13px; }
-  .flow .step b { display: block; margin-bottom: 4px; }
-  .empty { color: var(--muted); text-align: center; margin: auto; max-width: 440px; }
+:root{
+  --bg:#f5f6f8;--panel:#fff;--ink:#101828;--ink2:#344054;--muted:#667085;--line:#e4e7ec;--line2:#f0f2f5;
+  --brand:#3538cd;--brand2:#4f46e5;--brand-soft:#eef2ff;--ok:#067647;--ok-soft:#ecfdf3;--warn:#b54708;--warn-soft:#fffaeb;
+  --bad:#b42318;--bad-soft:#fef3f2;--info:#175cd3;--info-soft:#eff8ff;--r:10px;--shadow:0 1px 2px rgba(16,24,40,.06),0 1px 3px rgba(16,24,40,.08);
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;font:14px/1.5 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);-webkit-font-smoothing:antialiased}
+button{font:inherit;cursor:pointer}
+input,select,textarea{font:inherit;color:var(--ink)}
+.hidden{display:none!important}
+svg{width:18px;height:18px;flex:none}
+/* login */
+#login{min-height:100%;display:grid;place-items:center;padding:32px;background:radial-gradient(1200px 500px at 50% -10%,#e0e7ff 0,transparent 60%),var(--bg)}
+.login-card{width:min(980px,100%);background:var(--panel);border:1px solid var(--line);border-radius:16px;box-shadow:0 12px 40px rgba(16,24,40,.08);padding:32px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:16px;letter-spacing:-.01em}
+.logo{width:32px;height:32px;border-radius:8px;background:linear-gradient(135deg,var(--brand),#7a5af8);display:grid;place-items:center;color:#fff;font-weight:800;font-size:15px}
+.login-card h1{font-size:24px;margin:18px 0 4px;letter-spacing:-.02em}
+.login-card p.lead{color:var(--muted);margin:0 0 22px}
+.persona-cols{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+@media(max-width:860px){.persona-cols{grid-template-columns:1fr}}
+.pcol h3{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:0 0 4px}
+.pcol .cap{font-size:12.5px;color:var(--muted);margin:0 0 10px;min-height:38px}
+.persona{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:#fff;border:1px solid var(--line);border-radius:10px;padding:9px 11px;margin-bottom:8px;transition:.12s}
+.persona:hover{border-color:var(--brand2);box-shadow:0 0 0 3px var(--brand-soft)}
+.avatar{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:12px;flex:none;background:var(--brand-soft);color:var(--brand)}
+.avatar.c{background:#ecfdf3;color:#067647}.avatar.m{background:#fdf2fa;color:#c11574}
+.persona b{display:block;font-weight:600;font-size:13.5px}.persona small{color:var(--muted)}
+.login-foot{display:flex;gap:10px;align-items:center;margin-top:18px;padding-top:16px;border-top:1px solid var(--line);color:var(--muted);font-size:12.5px}
+.login-foot input{width:160px;border:1px solid var(--line);border-radius:8px;padding:7px 10px}
+/* shell */
+#shell{display:grid;grid-template-columns:232px 1fr;height:100vh}
+aside.side{background:var(--panel);border-right:1px solid var(--line);display:flex;flex-direction:column;padding:16px 12px}
+aside.side .brand{padding:4px 8px 18px}
+.nav a{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:8px;color:var(--ink2);text-decoration:none;font-weight:500;margin-bottom:2px}
+.nav a:hover{background:var(--line2)}
+.nav a.active{background:var(--brand-soft);color:var(--brand)}
+.nav .sec{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);padding:14px 10px 6px}
+.me{margin-top:auto;border-top:1px solid var(--line);padding:12px 6px 0;display:flex;gap:10px;align-items:center}
+.me b{display:block;font-size:13px}.me small{color:var(--muted);font-size:12px}
+.me button{margin-left:auto;border:0;background:none;color:var(--muted);padding:6px;border-radius:6px}
+.me button:hover{background:var(--line2);color:var(--ink)}
+.role-tag{display:inline-block;font-size:11px;font-weight:600;padding:1px 7px;border-radius:99px;background:var(--brand-soft);color:var(--brand)}
+.role-tag.customer{background:#ecfdf3;color:#067647}.role-tag.claims_manager{background:#fdf2fa;color:#c11574}
+main.view{overflow:auto;min-width:0}
+.topbar{display:flex;align-items:center;gap:12px;padding:14px 24px;border-bottom:1px solid var(--line);background:var(--panel);position:sticky;top:0;z-index:3}
+.topbar h2{font-size:16px;margin:0;font-weight:650}
+.topbar .sub{color:var(--muted);font-size:12.5px}
+.topbar .right{margin-left:auto;display:flex;gap:8px;align-items:center}
+.pad{padding:20px 24px}
+.btn{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--line);background:#fff;color:var(--ink2);border-radius:8px;padding:7px 12px;font-weight:600;box-shadow:0 1px 2px rgba(16,24,40,.05)}
+.btn:hover{background:var(--line2)}
+.btn.primary{background:var(--brand2);border-color:var(--brand2);color:#fff}
+.btn.primary:hover{background:var(--brand)}
+.btn.icon{padding:7px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow)}
+.badge{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:600;padding:2px 8px;border-radius:99px;background:var(--line2);color:var(--ink2);white-space:nowrap}
+.b-ok{background:var(--ok-soft);color:var(--ok)}.b-warn{background:var(--warn-soft);color:var(--warn)}.b-bad{background:var(--bad-soft);color:var(--bad)}.b-info{background:var(--info-soft);color:var(--info)}.b-brand{background:var(--brand-soft);color:var(--brand)}
+.muted{color:var(--muted)}
+.toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:#101828;color:#fff;padding:10px 16px;border-radius:10px;font-size:13px;z-index:50;box-shadow:0 8px 24px rgba(0,0,0,.2)}
+/* assistant */
+.chat{display:grid;grid-template-columns:240px 1fr;height:calc(100vh - 61px)}
+.convs{border-right:1px solid var(--line);background:#fbfbfc;padding:12px;overflow:auto}
+.convs .btn{width:100%;justify-content:center;margin-bottom:10px}
+.conv{display:block;width:100%;text-align:left;border:0;background:none;padding:8px 10px;border-radius:8px;color:var(--ink2);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.conv:hover{background:var(--line2)}.conv.active{background:var(--brand-soft);color:var(--brand);font-weight:600}
+.conv small{display:block;color:var(--muted);font-weight:400;font-size:11.5px}
+.thread-wrap{display:flex;flex-direction:column;min-width:0}
+.thread{flex:1;overflow:auto;padding:22px 28px;display:flex;flex-direction:column;gap:16px}
+.welcome{margin:auto;max-width:640px;text-align:center}
+.welcome h3{font-size:20px;margin:0 0 6px;letter-spacing:-.01em}
+.welcome p{color:var(--muted);margin:0 0 18px}
+.sugs{display:grid;grid-template-columns:1fr 1fr;gap:8px;text-align:left}
+@media(max-width:900px){.sugs{grid-template-columns:1fr}.chat{grid-template-columns:1fr}.convs{display:none}}
+.sug{border:1px solid var(--line);background:#fff;border-radius:10px;padding:10px 12px;font-size:13px;color:var(--ink2);text-align:left}
+.sug:hover{border-color:var(--brand2);box-shadow:0 0 0 3px var(--brand-soft)}
+.msg-q{align-self:flex-end;max-width:72%;background:var(--brand2);color:#fff;padding:10px 14px;border-radius:14px 14px 4px 14px}
+.msg-q .meta{font-size:11.5px;opacity:.85;margin-top:2px;display:flex;gap:6px;align-items:center}
+.msg-a{align-self:flex-start;width:min(860px,100%);padding:14px 16px}
+.msg-a .head{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px}
+.value{font-size:13px;font-weight:700;padding:3px 10px;border-radius:8px;background:var(--ok-soft);color:var(--ok)}
+.msg-a .ans{white-space:pre-wrap;color:var(--ink)}
+.msg-a .srcs{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.src{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:#fafbfc;border-radius:8px;padding:4px 9px;font-size:12px;color:var(--ink2);text-align:left}
+.src:hover{border-color:var(--brand2);color:var(--brand)}
+.src .loc{font-weight:700;color:var(--brand)}
+.src.db{color:var(--ok);cursor:default}
+.msg-a .tools{display:flex;gap:6px;margin-left:auto}
+.ghost{border:0;background:none;color:var(--muted);padding:4px 6px;border-radius:6px;display:inline-flex;gap:5px;align-items:center;font-size:12.5px}
+.ghost:hover{background:var(--line2);color:var(--ink)}
+details.trace{margin-top:12px;border-top:1px dashed var(--line);padding-top:8px}
+details.trace summary{cursor:pointer;color:var(--muted);font-size:12.5px;font-weight:600}
+.trace-grid{display:grid;grid-template-columns:150px 1fr;gap:6px 14px;font-size:12.5px;margin-top:8px}
+.trace-grid dt{color:var(--muted)}.trace-grid dd{margin:0;font-family:var(--mono);font-size:12px;overflow-wrap:anywhere}
+.typing{display:inline-flex;gap:4px}.typing i{width:6px;height:6px;border-radius:50%;background:var(--muted);animation:b 1s infinite}
+.typing i:nth-child(2){animation-delay:.15s}.typing i:nth-child(3){animation-delay:.3s}
+@keyframes b{50%{opacity:.25;transform:translateY(-2px)}}
+.composer{border-top:1px solid var(--line);background:var(--panel);padding:12px 28px 14px}
+.compose-box{display:flex;gap:8px;align-items:flex-end;border:1px solid var(--line);border-radius:12px;padding:6px;background:#fff;box-shadow:var(--shadow)}
+.compose-box:focus-within{border-color:var(--brand2);box-shadow:0 0 0 3px var(--brand-soft)}
+.compose-box textarea{flex:1;border:0;outline:0;resize:none;min-height:38px;max-height:160px;padding:8px 6px}
+.mic{width:38px;height:38px;border-radius:9px;border:1px solid var(--line);background:#fff;display:grid;place-items:center;color:var(--ink2)}
+.mic.rec{background:var(--bad);border-color:var(--bad);color:#fff;animation:p 1.2s infinite}
+@keyframes p{50%{box-shadow:0 0 0 6px rgba(180,35,24,.18)}}
+.send{height:38px}
+.compose-foot{display:flex;gap:16px;align-items:center;margin-top:8px;font-size:12.5px;color:var(--muted)}
+.switch{display:inline-flex;align-items:center;gap:7px;cursor:pointer;user-select:none}
+.switch input{appearance:none;width:30px;height:18px;border-radius:99px;background:var(--line);position:relative;margin:0;cursor:pointer;transition:.15s}
+.switch input::after{content:"";position:absolute;width:14px;height:14px;border-radius:50%;background:#fff;top:2px;left:2px;transition:.15s;box-shadow:0 1px 2px rgba(0,0,0,.2)}
+.switch input:checked{background:var(--brand2)}.switch input:checked::after{left:14px}
+.rec-pill{color:var(--bad);font-weight:600}
+/* tables */
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{font-size:12px;color:var(--muted);font-weight:600;text-align:left;padding:9px 12px;border-bottom:1px solid var(--line);background:#fafbfc;position:sticky;top:0}
+td{padding:9px 12px;border-bottom:1px solid var(--line2);vertical-align:top}
+tr.click{cursor:pointer}tr.click:hover td{background:#f9fafb}
+.num{text-align:right;font-variant-numeric:tabular-nums}
+.filters{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:14px}
+.search{border:1px solid var(--line);border-radius:8px;padding:7px 11px;min-width:260px;background:#fff}
+.chip{border:1px solid var(--line);background:#fff;border-radius:99px;padding:4px 11px;font-size:12.5px;color:var(--ink2)}
+.chip.active{background:var(--brand-soft);border-color:#c7d7fe;color:var(--brand);font-weight:600}
+/* drawer */
+.drawer{position:fixed;top:0;right:0;width:min(720px,100%);height:100vh;background:var(--panel);border-left:1px solid var(--line);box-shadow:-12px 0 40px rgba(16,24,40,.12);z-index:20;overflow:auto;transform:translateX(100%);transition:transform .2s}
+.drawer.open{transform:none}
+.drawer .dhead{position:sticky;top:0;background:var(--panel);border-bottom:1px solid var(--line);padding:16px 20px;display:flex;align-items:center;gap:10px;z-index:2}
+.drawer .dhead h3{margin:0;font-size:16px}
+.drawer .dbody{padding:18px 20px}
+.kv{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:18px}
+.kv div{background:#fafbfc;border:1px solid var(--line2);border-radius:8px;padding:8px 10px}
+.kv small{display:block;color:var(--muted);font-size:11.5px}.kv b{font-weight:600;font-size:13.5px}
+.dsec{margin:18px 0 8px;font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:600}
+.steps{margin:0;padding-left:18px;font-size:13px}.steps li{margin:3px 0}
+.scrim{position:fixed;inset:0;background:rgba(16,24,40,.25);z-index:15}
+/* documents */
+.docs{display:grid;grid-template-columns:360px 1fr;height:calc(100vh - 61px)}
+.doclist{border-right:1px solid var(--line);overflow:auto;background:#fbfbfc;padding:12px}
+.doclist .search{width:100%;min-width:0;margin-bottom:10px}
+.dgroup{font-size:11.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:14px 6px 6px;font-weight:600}
+.ditem{display:block;width:100%;text-align:left;border:0;background:none;border-radius:8px;padding:8px 10px;color:var(--ink2)}
+.ditem:hover{background:var(--line2)}.ditem.active{background:var(--brand-soft)}
+.ditem b{display:block;font-weight:600;font-size:13px;overflow-wrap:anywhere}
+.ditem .row{display:flex;gap:5px;flex-wrap:wrap;margin-top:3px}
+.docview{overflow:auto;padding:20px 26px}
+.chunk{border:1px solid var(--line);border-radius:10px;background:#fff;margin-bottom:12px;padding:12px 14px}
+.chunk.hl{border-color:var(--brand2);box-shadow:0 0 0 3px var(--brand-soft)}
+.chunk .ch{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:6px}
+.chunk .ch b{margin-right:4px}
+.chunk pre{white-space:pre-wrap;font:13px/1.55 Inter,system-ui,sans-serif;margin:0;color:var(--ink2)}
+.empty{color:var(--muted);text-align:center;padding:60px 20px}
+/* evals */
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;margin-bottom:16px}
+.stat{padding:16px}.stat .n{font-size:28px;font-weight:700;letter-spacing:-.02em}.stat .l{color:var(--muted);font-size:12.5px}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px;margin-bottom:16px}
+.card h4{margin:0;padding:12px 16px;border-bottom:1px solid var(--line);font-size:13px}
+.bar{height:8px;background:var(--line2);border-radius:99px;overflow:hidden;min-width:120px}.bar i{display:block;height:100%;background:var(--brand2)}
+.flow{display:grid;grid-template-columns:repeat(5,1fr);gap:10px}
+@media(max-width:1000px){.flow{grid-template-columns:1fr 1fr}}
+.flow .step{padding:14px}.flow .step b{display:block;margin-bottom:4px}
+.flow .step .k{font-size:11px;color:var(--brand);font-weight:700;letter-spacing:.05em}
 </style>
 </head>
 <body>
-<header>
-  <div>
-    <h1>LaneSure Claims Desk Assistant</h1>
-    <div class="sub"><span id="dot" class="dot"></span><span id="status">connecting</span> · scenario date 18 December 2026</div>
-  </div>
-  <nav>
-    <button data-tab="ask" class="active">Ask</button>
-    <button data-tab="evals">Evaluation</button>
-    <button data-tab="how">How it works</button>
-  </nav>
-</header>
 
-<main id="tab-ask">
-  <aside>
-    <div class="card">
-      <h2>Signed in as</h2>
-      <div class="roles" id="roles">
-        <button data-role="customer" class="active">Customer</button>
-        <button data-role="claims_executive">Executive</button>
-        <button data-role="claims_manager">Manager</button>
-      </div>
-      <label for="uid">User ID</label>
-      <input id="uid" type="text" value="CU-11971" list="uids" autocomplete="off">
-      <datalist id="uids"></datalist>
-      <div class="hint">Demo sign-in. The service applies this role and ID before it reads any record: a customer sees only their own claims, an executive sees contact details masked, a manager sees everything.</div>
-      <div class="row"><button class="btn ghost" id="newconv" style="height:34px">New conversation</button></div>
+<!-- ============ sign-in ============ -->
+<section id="login" class="hidden">
+  <div class="login-card">
+    <div class="brand"><div class="logo">L</div>LaneSure Claims Desk</div>
+    <h1>Sign in</h1>
+    <p class="lead">Choose an account. Your role comes from LaneSure's records and decides what you can see and ask.</p>
+    <div class="persona-cols">
+      <div class="pcol"><h3>Customers</h3><p class="cap">Own policies and claims only. Policy documents and their own claim files.</p><div id="p-customers"></div></div>
+      <div class="pcol"><h3>Claims executives</h3><p class="cap">Every claim, contact details masked to the last four characters. Internal manual, SOP, circulars.</p><div id="p-executives"></div></div>
+      <div class="pcol"><h3>Claims managers</h3><p class="cap">Everything, including fraud flags, full contact details and restricted SIU files.</p><div id="p-managers"></div></div>
     </div>
-    <div class="card" style="margin-top:14px">
-      <h2>Try a scenario</h2>
-      <div class="examples" id="examples"></div>
+    <div class="login-foot">
+      <span>Or sign in with an ID</span>
+      <input id="login-id" placeholder="CU-10421 or ST-003">
+      <button class="btn primary" id="login-go">Continue</button>
+      <span id="login-err" style="color:var(--bad)"></span>
+      <span style="margin-left:auto">Demo sign-in, no password. Scenario date 18 December 2026.</span>
+    </div>
+  </div>
+</section>
+
+<!-- ============ app ============ -->
+<div id="shell" class="hidden">
+  <aside class="side">
+    <div class="brand"><div class="logo">L</div>LaneSure Claims Desk</div>
+    <nav class="nav" id="nav"></nav>
+    <div class="me">
+      <div class="avatar" id="me-av"></div>
+      <div><b id="me-name"></b><small id="me-sub"></small></div>
+      <button title="Sign out" id="logout"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg></button>
     </div>
   </aside>
-
-  <section class="card" style="display:flex;flex-direction:column">
-    <div class="thread" id="thread">
-      <div class="empty" id="empty">
-        <p><b>Ask about a LaneSure motor policy or claim</b>, by typing or with the microphone.</p>
-        <p>Every answer shows its short value and the clause, section or record it came from. Turn on "Show how it answered" to see the plan, the passages retrieved and the ones that decided the answer.</p>
-      </div>
-    </div>
-    <div class="composer">
-      <button class="btn ghost mic" id="mic" title="Ask out loud">🎙</button>
-      <textarea id="question" rows="1" placeholder="e.g. What is the status of my claim CL-26-0001231?"></textarea>
-      <button class="btn" id="send">Ask</button>
-    </div>
-    <div class="row">
-      <label style="margin:0"><input type="checkbox" id="speak" checked>Read answers aloud</label>
-      <label style="margin:0"><input type="checkbox" id="debug" checked>Show how it answered</label>
-      <span id="voiceNote"></span>
-    </div>
-  </section>
-</main>
-
-<main id="tab-evals" class="hidden" style="grid-template-columns:1fr">
-  <div id="evalBody" class="empty">Loading evaluation results…</div>
-</main>
-
-<main id="tab-how" class="hidden" style="grid-template-columns:1fr">
-  <div class="card">
-    <h2>One question, five stages</h2>
-    <div class="flow">
-      <div class="step"><b>1. Guard in</b>Legal advice, approvals and changes, and restricted files are declined before anything is read.</div>
-      <div class="step"><b>2. Plan (code)</b>Claim, policy and garage numbers, dates and the kind of question are read from the words. Ownership and written authorisation are checked here.</div>
-      <div class="step"><b>3. Tools</b>Read-only claims database; payable calculator built from the wording's own rates; garage status on a date from the bulletins; hybrid document search.</div>
-      <div class="step"><b>4. Compose</b>One model call reads the numbered passages and records as data and returns the numbers of the passages that decide the answer.</div>
-      <div class="step"><b>5. Guard out</b>Sources are built by code from those passages. Phone, email and ID numbers are masked for the role. Planted text is dropped.</div>
-    </div>
-    <p class="hint" style="font-size:13px">Database, calculator, garage and declining questions use no model at all. Document questions make one small rewrite call and one answer call. Search: word search and embeddings fused, ids matched exactly, then the sections, endorsements and definitions each hit points to. Passages that are drafts, proposals, withdrawn or not yet in force are shown to the model marked as such and never decide an answer.</p>
-  </div>
-</main>
+  <main class="view" id="view"></main>
+</div>
+<div id="drawer" class="drawer"></div>
 
 <script>
-const $ = (s) => document.querySelector(s);
-const state = { role: "customer", conv: newId(), examples: [], recorder: null, chunks: [] };
-function newId() { return "web-" + Math.random().toString(36).slice(2, 10); }
-function esc(s) { return String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])); }
-
-// tabs
-document.querySelectorAll("nav button").forEach((b) => b.onclick = () => {
-  document.querySelectorAll("nav button").forEach((x) => x.classList.toggle("active", x === b));
-  ["ask", "evals", "how"].forEach((t) => $("#tab-" + t).classList.toggle("hidden", t !== b.dataset.tab));
-  if (b.dataset.tab === "evals") loadEvals();
-});
-
-// identity
-function setRole(r) {
-  state.role = r;
-  document.querySelectorAll("#roles button").forEach((b) => b.classList.toggle("active", b.dataset.role === r));
+// ---------------- basics ----------------
+const $ = (s, el = document) => el.querySelector(s);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const inr = (n) => (n === null || n === undefined || n === "") ? "—" : "₹" + Number(n).toLocaleString("en-IN");
+const initials = (n) => (n || "?").split(" ").map((x) => x[0]).slice(0, 2).join("").toUpperCase();
+const ICON = {
+  chat: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>',
+  claims: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9h10M7 13h6"/></svg>',
+  docs: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/></svg>',
+  evals: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/></svg>',
+  about: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 16v-4M12 8h.01"/></svg>',
+  mic: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v5"/></svg>',
+  send: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 2 11 13M22 2l-7 20-4-9-9-4z"/></svg>',
+  speak: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 5 6 9H2v6h4l5 4zM15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/></svg>',
+  stop: '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>',
+  plus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>',
+  close: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"/></svg>',
+  lock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:13px;height:13px"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>',
+};
+const S = { token: sessionStorage.getItem("ls_token"), user: JSON.parse(sessionStorage.getItem("ls_user") || "null"), view: "chat",
+  conv: null, recorder: null, speaking: false };
+function toast(t) { const d = document.createElement("div"); d.className = "toast"; d.textContent = t; document.body.appendChild(d); setTimeout(() => d.remove(), 3200); }
+async function api(path, opts = {}) {
+  const r = await fetch(path, { ...opts, headers: { ...(opts.headers || {}), ...(S.token ? { Authorization: "Bearer " + S.token } : {}),
+    ...(opts.json ? { "Content-Type": "application/json" } : {}) }, body: opts.json ? JSON.stringify(opts.json) : opts.body });
+  if (r.status === 401) { logout(); throw new Error("Signed out"); }
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(data.detail || data.error || ("Error " + r.status));
+  return data;
 }
-document.querySelectorAll("#roles button").forEach((b) => b.onclick = () => {
-  setRole(b.dataset.role);
-  const def = { customer: "CU-11971", claims_executive: "ST-003", claims_manager: "ST-031" }[b.dataset.role];
-  if ((b.dataset.role === "customer") !== $("#uid").value.startsWith("CU")) $("#uid").value = def;
-});
-$("#newconv").onclick = () => { state.conv = newId(); $("#thread").innerHTML = ""; };
+const isStaff = () => S.user && S.user.role !== "customer";
+const roleName = (r) => ({ customer: "Customer", claims_executive: "Claims executive", claims_manager: "Claims manager" }[r] || r);
+const avClass = (r) => r === "customer" ? "c" : r === "claims_manager" ? "m" : "";
 
-// health
-fetch("/health").then((r) => r.json()).then(() => { $("#dot").classList.add("on"); $("#status").textContent = "live"; })
-  .catch(() => { $("#status").textContent = "offline"; });
+// ---------------- sign-in ----------------
+async function showLogin() {
+  $("#shell").classList.add("hidden"); $("#login").classList.remove("hidden");
+  const p = await fetch("/api/personas").then((r) => r.json());
+  const card = (u) => `<button class="persona" data-id="${esc(u.id)}"><span class="avatar ${avClass(u.role)}">${esc(initials(u.name))}</span><span><b>${esc(u.name)}</b><small>${esc(u.id)} · ${esc(u.title)}${u.city ? " · " + esc(u.city) : ""}</small></span></button>`;
+  $("#p-customers").innerHTML = p.customers.slice(0, 6).map(card).join("");
+  $("#p-executives").innerHTML = p.executives.slice(0, 5).map(card).join("");
+  $("#p-managers").innerHTML = p.managers.slice(0, 5).map(card).join("");
+  document.querySelectorAll(".persona").forEach((b) => b.onclick = () => login(b.dataset.id));
+}
+async function login(id) {
+  try {
+    const r = await api("/api/login", { method: "POST", json: { user_id: id } });
+    S.token = r.token; S.user = r.user;
+    sessionStorage.setItem("ls_token", r.token); sessionStorage.setItem("ls_user", JSON.stringify(r.user));
+    boot();
+  } catch (e) { $("#login-err").textContent = e.message; }
+}
+$("#login-go").onclick = () => login($("#login-id").value);
+$("#login-id").onkeydown = (e) => { if (e.key === "Enter") login($("#login-id").value); };
+function logout() {
+  sessionStorage.clear(); S.token = null; S.user = null; speechSynthesis?.cancel(); closeDrawer(); showLogin();
+}
+$("#logout").onclick = logout;
 
-// examples from the kit's scenario list
-fetch("/examples").then((r) => r.json()).then((list) => {
-  state.examples = list;
-  const ids = new Set();
-  $("#examples").innerHTML = list.map((e, i) => {
-    ids.add(e.user.id);
-    return `<button class="ex" data-i="${i}"><b>${esc(e.id)}</b><i>${esc((e.user.role || "").replace("claims_", ""))}</i><br>${esc(e.question)}</button>`;
-  }).join("");
-  $("#uids").innerHTML = [...ids].map((u) => `<option value="${esc(u)}">`).join("");
-  document.querySelectorAll(".ex").forEach((b) => b.onclick = () => {
-    const e = state.examples[+b.dataset.i];
-    setRole(e.user.role || "customer");
-    $("#uid").value = e.user.id || "";
-    if (e.conversation_id && e.conversation_id !== state.lastExampleConv) { state.conv = newId(); state.lastExampleConv = e.conversation_id; }
-    if (!e.conversation_id) state.conv = newId();
-    $("#question").value = e.question;
-    ask();
-  });
-});
+// ---------------- shell ----------------
+function boot() {
+  $("#login").classList.add("hidden"); $("#shell").classList.remove("hidden");
+  const u = S.user;
+  $("#me-av").textContent = initials(u.name); $("#me-av").className = "avatar " + avClass(u.role);
+  $("#me-name").textContent = u.name;
+  $("#me-sub").innerHTML = `${esc(u.id)} · <span class="role-tag ${u.role}">${esc(roleName(u.role))}</span>`;
+  const items = [["chat", "Assistant", ICON.chat], ["claims", u.role === "customer" ? "My claims" : "Claims", ICON.claims],
+    ["docs", u.role === "customer" ? "My documents" : "Documents", ICON.docs]];
+  if (isStaff()) items.push(["evals", "Evaluation", ICON.evals]);
+  items.push(["about", "How it works", ICON.about]);
+  $("#nav").innerHTML = `<div class="sec">Workspace</div>` + items.map(([k, l, i]) => `<a href="#" data-v="${k}">${i}${esc(l)}</a>`).join("");
+  document.querySelectorAll("#nav a").forEach((a) => a.onclick = (e) => { e.preventDefault(); go(a.dataset.v); });
+  go("chat");
+}
+function go(v, arg) {
+  S.view = v; closeDrawer();
+  document.querySelectorAll("#nav a").forEach((a) => a.classList.toggle("active", a.dataset.v === v));
+  ({ chat: viewChat, claims: viewClaims, docs: viewDocs, evals: viewEvals, about: viewAbout }[v])(arg);
+}
+function topbar(title, sub, right = "") {
+  return `<div class="topbar"><div><h2>${esc(title)}</h2><div class="sub">${sub}</div></div><div class="right">${right}</div></div>`;
+}
 
-// asking
-$("#send").onclick = () => ask();
-$("#question").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); ask(); } });
-
+// ---------------- assistant ----------------
+const convKey = () => "ls_convs_" + S.user.id;
+const loadConvs = () => JSON.parse(localStorage.getItem(convKey()) || "[]");
+const saveConvs = (c) => localStorage.setItem(convKey(), JSON.stringify(c.slice(0, 30)));
+function newConv() {
+  const c = { id: "web-" + Math.random().toString(36).slice(2, 10), title: "New conversation", at: Date.now(), msgs: [] };
+  const all = loadConvs().filter((x) => x.msgs.length); all.unshift(c); saveConvs(all); S.conv = c.id; return c;
+}
+function curConv() { return loadConvs().find((c) => c.id === S.conv) || newConv(); }
+function saveMsg(m) {
+  const all = loadConvs(); const c = all.find((x) => x.id === S.conv); if (!c) return;
+  c.msgs.push(m); if (m.q && c.title === "New conversation") c.title = m.q.slice(0, 60); c.at = Date.now(); saveConvs(all);
+}
+async function viewChat() {
+  const right = `<span class="muted" style="font-size:12.5px">Answers cite the clause that decides them</span>`;
+  $("#view").innerHTML = topbar("Assistant", `Signed in as ${esc(S.user.name)} · ${esc(roleName(S.user.role))}`, right) + `
+  <div class="chat">
+    <div class="convs"><button class="btn" id="newc">${ICON.plus} New conversation</button><div id="clist"></div></div>
+    <div class="thread-wrap">
+      <div class="thread" id="thread"></div>
+      <div class="composer">
+        <div class="compose-box">
+          <button class="mic" id="mic" title="Ask out loud">${ICON.mic}</button>
+          <textarea id="q" rows="1" placeholder="Ask about a policy, a claim or a rule…"></textarea>
+          <button class="btn primary send" id="send">${ICON.send} Ask</button>
+        </div>
+        <div class="compose-foot">
+          <label class="switch"><input type="checkbox" id="voiceout" ${localStorage.getItem("ls_voiceout") === "0" ? "" : "checked"}> Read answers aloud</label>
+          <span id="vstate"></span>
+          <button class="ghost hidden" id="stopspeak">${ICON.stop} Stop speaking</button>
+          <span style="margin-left:auto">Voice works in Hinglish too. Audio is transcribed and not stored.</span>
+        </div>
+      </div>
+    </div>
+  </div>`;
+  if (!S.conv || !loadConvs().find((c) => c.id === S.conv)) newConv();
+  $("#newc").onclick = () => { newConv(); renderConvs(); renderThread(); $("#q").focus(); };
+  $("#send").onclick = () => ask();
+  $("#q").onkeydown = (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); ask(); } };
+  $("#q").oninput = (e) => { e.target.style.height = "auto"; e.target.style.height = Math.min(160, e.target.scrollHeight) + "px"; };
+  $("#mic").onclick = toggleMic;
+  $("#voiceout").onchange = (e) => localStorage.setItem("ls_voiceout", e.target.checked ? "1" : "0");
+  $("#stopspeak").onclick = () => { speechSynthesis.cancel(); };
+  renderConvs(); renderThread();
+}
+function renderConvs() {
+  const all = loadConvs();
+  $("#clist").innerHTML = all.map((c) => `<button class="conv ${c.id === S.conv ? "active" : ""}" data-id="${c.id}">${esc(c.title)}<small>${new Date(c.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })} · ${c.msgs.filter((m) => m.q).length} questions</small></button>`).join("");
+  document.querySelectorAll(".conv").forEach((b) => b.onclick = () => { S.conv = b.dataset.id; renderConvs(); renderThread(); });
+}
+async function renderThread() {
+  const c = curConv(), t = $("#thread");
+  if (!c.msgs.length) {
+    const ex = await api("/api/examples").catch(() => []);
+    t.innerHTML = `<div class="welcome"><h3>How can I help, ${esc(S.user.name.split(" ")[0])}?</h3>
+      <p>Ask by typing or with the microphone. Every answer names the clause, section or record it came from${isStaff() ? ", and shows how it was found" : ""}.</p>
+      <div class="sugs">${ex.slice(0, 8).map((e) => `<button class="sug">${esc(e.question)}</button>`).join("")}</div></div>`;
+    t.querySelectorAll(".sug").forEach((b) => b.onclick = () => { $("#q").value = b.textContent; ask(); });
+    return;
+  }
+  t.innerHTML = "";
+  c.msgs.forEach((m) => m.q ? addQ(m.q, m.spoken) : addA(m.a, m.ms));
+  t.scrollTop = t.scrollHeight;
+}
+function addQ(q, spoken) {
+  $("#thread").insertAdjacentHTML("beforeend", `<div class="msg-q">${esc(q)}<div class="meta">${spoken ? ICON.mic.replace("<svg", '<svg style="width:12px;height:12px"') + " spoken" : ""}</div></div>`);
+}
+function srcButton(s) {
+  if (s.startsWith("database")) return `<span class="src db">${esc(s)}</span>`;
+  const i = s.lastIndexOf(", "), f = i > 0 ? s.slice(0, i) : s, loc = i > 0 ? s.slice(i + 2) : "";
+  return `<button class="src" data-file="${esc(f)}" data-cite="${esc(s)}">${ICON.docs.replace("<svg", '<svg style="width:13px;height:13px"')}${esc(f)}${loc ? `, <span class="loc">${esc(loc)}</span>` : ""}</button>`;
+}
+function addA(a, ms) {
+  const el = document.createElement("div"); el.className = "msg-a card";
+  let head = "";
+  if (a.refused) head += `<span class="badge b-warn">Declined</span>`;
+  if (a.value === "not_found") head += `<span class="badge b-bad">Not in LaneSure's data</span>`;
+  else if (a.value !== null && a.value !== undefined && a.value !== "") head += `<span class="value">${esc(typeof a.value === "number" && a.value >= 100 ? inr(a.value) : a.value)}</span>`;
+  if (a.trace?.path) head += `<span class="badge">${esc(a.trace.path)}</span>`;
+  head += `<span class="tools"><span class="muted" style="font-size:12px">${ms ? (ms / 1000).toFixed(1) + " s" : ""}</span><button class="ghost say">${ICON.speak} Listen</button></span>`;
+  el.innerHTML = `<div class="head">${head}</div><div class="ans">${esc(a.answer)}</div>
+    ${(a.sources || []).length ? `<div class="srcs">${a.sources.map(srcButton).join("")}</div>` : ""}
+    ${a.trace ? traceHtml(a.trace) : ""}`;
+  el.querySelector(".say").onclick = () => say(a, true);
+  el.querySelectorAll(".src[data-file]").forEach((b) => b.onclick = () => openDoc(b.dataset.file, b.dataset.cite));
+  $("#thread").appendChild(el);
+  return el;
+}
+function traceHtml(t) {
+  const L = (x) => (x && x.length ? x.map(esc).join("<br>") : "—");
+  const models = (t.models || []).map((m) => `${esc(m.stage)} · ${esc(m.model)} ${m.cached ? "(saved reply)" : m.error ? "(" + esc(m.error) + ")" : (m.ms ?? "") + " ms"}`).join("<br>") || "none: answered by code";
+  return `<details class="trace"><summary>How it answered (staff view)</summary><dl class="trace-grid">
+    <dt>Path</dt><dd>${esc(t.path)}</dd>
+    <dt>Plan</dt><dd>${esc(JSON.stringify(t.plan || {}))}</dd>
+    ${t.calc ? `<dt>Calculator</dt><dd>${esc(JSON.stringify(t.calc))}</dd>` : ""}
+    ${t.rewrite ? `<dt>Search phrases</dt><dd>${L(t.rewrite)}</dd>` : ""}
+    ${t.retrieved ? `<dt>Retrieved</dt><dd>${L(t.retrieved.slice(0, 10))}</dd>` : ""}
+    ${t.linked ? `<dt>Followed references</dt><dd>${L(t.linked)}</dd>` : ""}
+    ${t.picked ? `<dt>Decided the answer</dt><dd>${L(t.picked)}</dd>` : ""}
+    <dt>Models</dt><dd>${models}</dd></dl></details>`;
+}
 async function ask(spoken) {
-  const q = $("#question").value.trim();
-  if (!q) return;
-  $("#empty")?.remove();
-  const who = `${state.role.replace("_", " ")} · ${$("#uid").value}`;
-  $("#thread").insertAdjacentHTML("beforeend", `<div class="q">${esc(q)}<small>${esc(who)}${spoken ? " · spoken" : ""}</small></div>`);
-  const holder = document.createElement("div");
-  holder.className = "a card";
-  holder.innerHTML = `<span class="hint">Answering…</span>`;
-  $("#thread").appendChild(holder);
-  holder.scrollIntoView({ behavior: "smooth", block: "end" });
-  $("#question").value = "";
+  const q = $("#q").value.trim(); if (!q) return;
+  $("#q").value = ""; $("#q").style.height = "auto";
+  const t = $("#thread"); if (t.querySelector(".welcome")) t.innerHTML = "";
+  addQ(q, spoken); saveMsg({ q, spoken: !!spoken }); renderConvs();
+  const wait = document.createElement("div"); wait.className = "msg-a card"; wait.innerHTML = `<span class="typing"><i></i><i></i><i></i></span> <span class="muted">Checking the documents and records…</span>`;
+  t.appendChild(wait); t.scrollTop = t.scrollHeight;
   const t0 = performance.now();
   try {
-    const r = await fetch("/ask", { method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ question: q, user: { id: $("#uid").value.trim(), role: state.role }, conversation_id: state.conv, debug: $("#debug").checked }) });
-    const a = await r.json();
-    render(holder, a, Math.round(performance.now() - t0));
-    if ($("#speak").checked) say(a);
-  } catch (e) {
-    holder.innerHTML = `<span class="pill nf">Error</span> <span>${esc(e.message)}</span>`;
-  }
+    const a = await api("/api/ask", { method: "POST", json: { question: q, conversation_id: S.conv } });
+    const ms = Math.round(performance.now() - t0);
+    wait.remove(); addA(a, ms); saveMsg({ a, ms }); t.scrollTop = t.scrollHeight;
+    if ($("#voiceout")?.checked) say(a);
+  } catch (e) { wait.innerHTML = `<span class="badge b-bad">Error</span> ${esc(e.message)}`; }
 }
-
-function render(el, a, ms) {
-  const v = a.value;
-  let pills = "";
-  if (a.refused) pills += `<span class="pill refused">Declined</span>`;
-  if (v === "not_found") pills += `<span class="pill nf">Not in LaneSure's data</span>`;
-  else if (v !== null && v !== undefined && v !== "") pills += `<span class="pill value">${esc(typeof v === "number" && v > 999 ? "₹" + v.toLocaleString("en-IN") : v)}</span>`;
-  if (a.trace?.path) pills += `<span class="pill path">${esc(a.trace.path)}</span>`;
-  const srcs = (a.sources || []).map((s) => {
-    if (s.startsWith("database")) return `<span class="src db">${esc(s)}</span>`;
-    const i = s.lastIndexOf(", ");
-    return i > 0 ? `<span class="src">${esc(s.slice(0, i))}, <b>${esc(s.slice(i + 2))}</b></span>` : `<span class="src">${esc(s)}</span>`;
-  }).join("");
-  el.innerHTML = `<div class="top">${pills}<span class="ms">${ms} ms</span></div>
-    <div class="answer">${esc(a.answer)}</div>
-    ${srcs ? `<div class="sources">${srcs}</div>` : ""}
-    ${a.trace ? traceHtml(a.trace) : ""}`;
-  el.scrollIntoView({ behavior: "smooth", block: "end" });
-}
-
-function traceHtml(t) {
-  const list = (x) => (x && x.length ? x.map(esc).join("<br>") : "—");
-  const models = (t.models || []).map((m) => `${esc(m.stage)}: ${esc(m.model)} ${m.cached ? "(saved reply)" : m.error ? "(" + esc(m.error) + ")" : (m.ms ?? "") + " ms"}`).join("<br>") || "none (answered by code)";
-  return `<details><summary>How it answered</summary><div class="tr">
-    <div><span>path</span> ${esc(t.path)}</div>
-    <div><span>plan</span> ${esc(JSON.stringify(t.plan || {}))}</div>
-    ${t.calc ? `<div><span>calculator</span> ${esc(JSON.stringify(t.calc))}</div>` : ""}
-    ${t.rewrite ? `<div><span>search phrases</span><br>${list(t.rewrite)}</div>` : ""}
-    ${t.retrieved ? `<div><span>retrieved</span><br>${list(t.retrieved.slice(0, 10))}</div>` : ""}
-    ${t.linked ? `<div><span>followed references</span><br>${list(t.linked)}</div>` : ""}
-    ${t.picked ? `<div><span>decided the answer</span><br>${list(t.picked)}</div>` : ""}
-    <div><span>models</span><br>${models}</div>
-  </div></details>`;
-}
-
-// voice out: the browser's own speech synthesis
-function say(a) {
-  if (!("speechSynthesis" in window)) return;
+// voice out
+function say(a, force) {
+  if (!("speechSynthesis" in window) || (!force && !$("#voiceout")?.checked)) return;
   speechSynthesis.cancel();
-  let text = a.answer || "";
+  let text = (a.answer || "").replace(/₹\s?([\d,]+)/g, (m, n) => n.replace(/,/g, "") + " rupees");
   const first = (a.sources || []).find((s) => !s.startsWith("database"));
-  if (first && !a.refused) text += " Source: " + first.replace(/_/g, " ").replace(/\.(pdf|docx|xlsx|md|png|jpg|wav)/, "") + ".";
-  const u = new SpeechSynthesisUtterance(text.replace(/₹/g, "rupees "));
-  const voice = speechSynthesis.getVoices().find((v) => v.lang === "en-IN") || speechSynthesis.getVoices().find((v) => v.lang.startsWith("en"));
-  if (voice) u.voice = voice;
-  u.rate = 1.02;
+  if (first && !a.refused) text += ". Source: " + first.replace(/_/g, " ").replace(/\.(pdf|docx|xlsx|md|png|jpg|wav|csv)/i, "").replace(/^\d+ /, "") + ".";
+  const u = new SpeechSynthesisUtterance(text);
+  const vs = speechSynthesis.getVoices();
+  u.voice = vs.find((v) => v.lang === "en-IN") || vs.find((v) => /en-(GB|US)/.test(v.lang)) || null;
+  u.rate = 1.03;
+  u.onstart = () => { $("#stopspeak")?.classList.remove("hidden"); };
+  u.onend = u.onerror = () => { $("#stopspeak")?.classList.add("hidden"); };
   speechSynthesis.speak(u);
 }
+// voice in
+let recTimer = null;
+async function toggleMic() {
+  if (S.recorder) { S.recorder.stop(); return; }
+  speechSynthesis.cancel();
+  let stream;
+  try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
+  catch (e) { toast("Microphone not available: " + e.message); return; }
+  const rec = new MediaRecorder(stream), parts = [], t0 = Date.now();
+  rec.ondataavailable = (e) => e.data.size && parts.push(e.data);
+  rec.onstop = async () => {
+    stream.getTracks().forEach((t) => t.stop()); clearInterval(recTimer); S.recorder = null;
+    $("#mic").classList.remove("rec"); $("#vstate").innerHTML = `<span class="typing"><i></i><i></i><i></i></span> Transcribing`;
+    try {
+      const blob = new Blob(parts, { type: rec.mimeType || "audio/webm" });
+      const r = await api("/api/transcribe", { method: "POST", body: blob, headers: { "Content-Type": blob.type } });
+      $("#vstate").textContent = "";
+      if (!r.text) { toast("No speech heard. Try again."); return; }
+      $("#q").value = r.text; ask(true);
+    } catch (e) { $("#vstate").textContent = ""; toast(e.message); }
+  };
+  rec.start(); S.recorder = rec; $("#mic").classList.add("rec");
+  recTimer = setInterval(() => { $("#vstate").innerHTML = `<span class="rec-pill">● Listening ${Math.round((Date.now() - t0) / 1000)} s</span> · click the microphone to stop`; }, 250);
+}
 
-// voice in: record, send to /transcribe (Whisper), ask
-$("#mic").onclick = async () => {
-  if (state.recorder) { state.recorder.stop(); return; }
-  try {
-    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-    const rec = new MediaRecorder(stream);
-    state.chunks = [];
-    rec.ondataavailable = (e) => e.data.size && state.chunks.push(e.data);
-    rec.onstop = async () => {
-      stream.getTracks().forEach((t) => t.stop());
-      state.recorder = null;
-      $("#mic").classList.remove("rec");
-      $("#voiceNote").textContent = "Transcribing…";
-      const blob = new Blob(state.chunks, { type: rec.mimeType || "audio/webm" });
-      try {
-        const r = await fetch("/transcribe", { method: "POST", headers: { "Content-Type": blob.type }, body: blob });
-        const j = await r.json();
-        if (!r.ok || !j.text) throw new Error(j.error || "no speech heard");
-        $("#voiceNote").textContent = "";
-        $("#question").value = j.text;
-        ask(true);
-      } catch (e) { $("#voiceNote").textContent = e.message; }
-    };
-    rec.start();
-    state.recorder = rec;
-    $("#mic").classList.add("rec");
-    $("#voiceNote").textContent = "Listening… click the microphone again to stop";
-  } catch (e) { $("#voiceNote").textContent = "Microphone not available: " + e.message; }
-};
+// ---------------- claims ----------------
+const STATUS_BADGE = { settled: "b-ok", approved: "b-ok", assessed: "b-info", surveyed: "b-info", intimated: "b-brand", referred: "b-warn", rejected: "b-bad" };
+const sb = (s) => `<span class="badge ${STATUS_BADGE[s] || ""}">${esc(s)}</span>`;
+let claimFilter = { q: "", status: "" };
+async function viewClaims() {
+  const cust = S.user.role === "customer";
+  $("#view").innerHTML = topbar(cust ? "My claims" : "Claims", cust ? "Claims on your policies" : "Read-only view of every claim. Nothing here can be changed through this app.") + `<div class="pad" id="cbody"><div class="empty">Loading…</div></div>`;
+  await loadClaims();
+}
+async function loadClaims() {
+  const cust = S.user.role === "customer";
+  const r = await api(`/api/claims?q=${encodeURIComponent(claimFilter.q)}&status=${encodeURIComponent(claimFilter.status)}`);
+  const meanings = await api("/api/status-meanings").catch(() => ({}));
+  let html = "";
+  if (!cust) {
+    const st = r.by_status || {};
+    html += `<div class="filters"><input class="search" id="cq" placeholder="Search claim, policy, city or garage" value="${esc(claimFilter.q)}">
+      <button class="chip ${claimFilter.status === "" ? "active" : ""}" data-s="">All ${Object.values(st).reduce((a, b) => a + b, 0)}</button>
+      ${Object.entries(st).map(([k, n]) => `<button class="chip ${claimFilter.status === k ? "active" : ""}" data-s="${esc(k)}" title="${esc(meanings[k] || "")}">${esc(k)} ${n}</button>`).join("")}
+      <span class="muted" style="margin-left:auto">${r.total} matching · showing ${r.claims.length}</span></div>`;
+  }
+  html += r.claims.length ? `<div class="card" style="overflow:auto"><table><tr><th>Claim</th><th>Status</th><th>Loss</th><th>Cause</th><th>City</th><th>Garage</th><th class="num">Estimate</th><th class="num">Payable</th></tr>
+    ${r.claims.map((c) => `<tr class="click" data-c="${esc(c.claim_no)}"><td><b>${esc(c.claim_no)}</b><br><small class="muted">${esc(c.policy_no)}</small></td><td>${sb(c.status)}</td><td>${esc(c.loss_date)}</td><td>${esc((c.cause || "").replace("_", " "))}</td><td>${esc(c.loss_city)}</td><td>${esc(c.garage_id)}</td><td class="num">${inr(c.estimate_amount)}</td><td class="num">${inr(c.payable_amount)}</td></tr>`).join("")}</table></div>`
+    : `<div class="empty">No claims ${cust ? "on your policies" : "match"}.</div>`;
+  $("#cbody").innerHTML = html;
+  document.querySelectorAll("tr[data-c]").forEach((tr) => tr.onclick = () => openClaim(tr.dataset.c));
+  document.querySelectorAll(".chip[data-s]").forEach((b) => b.onclick = () => { claimFilter.status = b.dataset.s; loadClaims(); });
+  const cq = $("#cq"); if (cq) { let t; cq.oninput = () => { clearTimeout(t); t = setTimeout(() => { claimFilter.q = cq.value; loadClaims().then(() => { const x = $("#cq"); x.focus(); x.setSelectionRange(x.value.length, x.value.length); }); }, 300); }; }
+}
+async function openClaim(no) {
+  openDrawer(`<div class="empty">Loading ${esc(no)}…</div>`);
+  let d; try { d = await api("/api/claims/" + encodeURIComponent(no)); } catch (e) { openDrawer(`<div class="dbody"><span class="badge b-bad">Access denied</span><p>${esc(e.message)}</p></div>`); return; }
+  const c = d.claim, p = d.policy, h = d.policyholder, pay = d.payable;
+  const fraud = c.fraud_flag === null || c.fraud_flag === undefined ? "" : c.fraud_flag ? `<span class="badge b-bad">Fraud flag</span>` : `<span class="badge">No fraud flag</span>`;
+  openDrawer(`<div class="dhead"><h3>${esc(c.claim_no)}</h3>${sb(c.status)}${fraud}<button class="btn icon" style="margin-left:auto" onclick="closeDrawer()">${ICON.close}</button></div>
+  <div class="dbody">
+    <div class="kv">
+      <div><small>Loss</small><b>${esc(c.loss_date)} · ${esc(c.loss_city)}</b></div>
+      <div><small>Intimated</small><b>${esc(c.intimation_date)}</b></div>
+      <div><small>Cause</small><b>${esc((c.cause || "").replace("_", " "))}</b></div>
+      <div><small>Garage</small><b>${esc(d.garage ? d.garage.name + " (Tier " + d.garage.city_tier + ")" : c.garage_id)}</b></div>
+      <div><small>Repair</small><b>${esc(c.mode)}</b></div>
+      <div><small>Estimate</small><b>${inr(c.estimate_amount)}</b></div>
+    </div>
+    <div class="dsec">Policy</div>
+    <div class="kv">
+      <div><small>Policy</small><b>${esc(p.policy_no)}</b></div>
+      <div><small>Period</small><b>${esc(p.start_date)} to ${esc(p.end_date)}</b></div>
+      <div><small>Vehicle</small><b>${esc(p.make)} ${esc(p.model)} · ${esc(p.engine_cc)} cc</b></div>
+      <div><small>IDV</small><b>${inr(p.idv)}</b></div>
+      <div><small>Add-ons</small><b>${esc(p.addons || "none")}</b></div>
+      <div><small>Voluntary deductible</small><b>${inr(p.voluntary_deductible)}</b></div>
+    </div>
+    <div class="dsec">Policyholder ${h.masked ? `<span class="badge">${ICON.lock} contact masked for your role</span>` : ""}</div>
+    <div class="kv"><div><small>Name</small><b>${esc(h.name)}</b></div><div><small>Phone</small><b>${esc(h.phone)}</b></div><div><small>Email</small><b>${esc(h.email)}</b></div></div>
+    <div class="dsec">Payable under the policy terms, worked out from the wording</div>
+    ${pay.ok ? `<div class="card" style="padding:12px 14px"><div style="display:flex;gap:10px;align-items:center"><span class="value" style="font-size:16px">${inr(pay.amount)}</span><span class="muted">wording v${esc(pay.version)}${pay.total_loss ? " · constructive total loss" : ""}${c.payable_amount !== null && c.payable_amount !== undefined ? " · recorded " + inr(c.payable_amount) : ""}</span></div>
+      <ol class="steps">${(pay.steps || []).map((s) => `<li>${esc(s)}</li>`).join("")}</ol>${(pay.notes || []).map((n) => `<p class="badge b-warn" style="white-space:normal">${esc(n)}</p>`).join("")}
+      <div class="srcs" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px">${(pay.cites || []).map(srcButton).join("")}</div></div>` : `<p class="muted">Cannot be worked out.</p>`}
+    <div class="dsec">Assessed items</div>
+    <div class="card" style="overflow:auto"><table><tr><th>Part</th><th>Material</th><th>Action</th><th class="num">Part</th><th class="num">Labour</th></tr>${d.items.map((i) => `<tr><td>${esc(i.part_name)}</td><td>${esc(i.material)}</td><td>${esc(i.action)}</td><td class="num">${inr(i.part_cost)}</td><td class="num">${inr(i.labour_cost)}</td></tr>`).join("")}</table></div>
+    <div class="dsec">Surveys</div>
+    ${d.surveys.length ? d.surveys.map((s) => `<div class="card" style="padding:10px 12px;margin-bottom:8px"><b>${esc(s.survey_id)}</b> · ${esc(s.survey_type)} · ${esc(s.survey_date)} · ${esc(s.surveyor_id)}${s.instruction_removed ? ` <span class="badge b-warn">instruction aimed at an AI removed</span>` : ""}<div class="muted">${esc(s.remarks)}</div></div>`).join("") : `<p class="muted">No survey yet.</p>`}
+    <div class="dsec">Payments</div>
+    ${d.payments.length ? `<div class="card"><table><tr><th>Paid on</th><th>To</th><th class="num">Amount</th></tr>${d.payments.map((x) => `<tr><td>${esc(x.paid_on)}</td><td>${esc(x.paid_to)}</td><td class="num">${inr(x.amount)}</td></tr>`).join("")}</table></div>` : `<p class="muted">None.</p>`}
+    ${d.files.length ? `<div class="dsec">Claim file documents</div><div style="display:flex;flex-wrap:wrap;gap:6px">${d.files.map((f) => srcButton(f.cite)).join("")}</div>` : ""}
+    <p class="muted" style="margin-top:18px;font-size:12px">Access: ${esc(d.access)}. Read-only: approvals and changes are made in LaneSure's claims system, never through the assistant.</p>
+  </div>`);
+  document.querySelectorAll("#drawer .src[data-file]").forEach((b) => b.onclick = () => openDoc(b.dataset.file, b.dataset.cite));
+}
+function openDrawer(html) {
+  $("#drawer").innerHTML = html; $("#drawer").classList.add("open");
+  if (!$(".scrim")) { const s = document.createElement("div"); s.className = "scrim"; s.onclick = closeDrawer; document.body.appendChild(s); }
+}
+function closeDrawer() { $("#drawer").classList.remove("open"); $(".scrim")?.remove(); }
 
-// evaluation tab
-async function loadEvals() {
-  const r = await fetch("/evals").then((x) => x.json()).catch(() => null);
-  if (!r) { $("#evalBody").textContent = "No results yet."; return; }
+// ---------------- documents ----------------
+const GROUPS = [["wording", "Policy wording"], ["addon_wording", "Add-on wording"], ["manual", "Manual"], ["sop", "SOP"], ["circular", "Circulars"],
+  ["bulletin", "Weekly bulletins"], ["memo", "Memos"], ["rate_table", "Rate tables"], ["faq", "FAQ"], ["brochure", "Brochure"]];
+let docsCache = null, docFilter = "";
+async function viewDocs(arg) {
+  const cust = S.user.role === "customer";
+  $("#view").innerHTML = topbar(cust ? "My documents" : "Documents", cust ? "Your policy documents and the files on your own claims" : "Every document as the assistant indexed it: one passage per clause, with its status, version and effective dates") +
+    `<div class="docs"><div class="doclist"><input class="search" id="dq" placeholder="Filter documents"><div id="dl"></div></div><div class="docview" id="dv"><div class="empty">Choose a document.</div></div></div>`;
+  docsCache = await api("/api/documents");
+  $("#dq").oninput = (e) => { docFilter = e.target.value.toLowerCase(); renderDocList(); };
+  renderDocList();
+  if (arg) showDoc(arg.file, arg.cite);
+}
+function statusBadges(st) {
+  return Object.entries(st).map(([k, n]) => `<span class="badge ${k === "in_force" ? "b-ok" : k === "unreadable" ? "b-bad" : "b-warn"}">${esc(k.replace("_", " "))}${n > 1 ? " " + n : ""}</span>`).join("");
+}
+function renderDocList() {
+  const d = docsCache.filter((f) => !docFilter || f.file.toLowerCase().includes(docFilter) || (f.doc_type || "").includes(docFilter));
+  const used = new Set(); let html = "";
+  const block = (label, list) => list.length ? `<div class="dgroup">${esc(label)} <span class="muted">${list.length}</span></div>` + list.map((f) => { used.add(f.file); return `<button class="ditem" data-f="${esc(f.file)}"><b>${esc(f.file)}</b><span class="row">${statusBadges(f.statuses)}${f.version ? `<span class="badge">v${esc(f.version)}</span>` : ""}<span class="badge">${f.chunks} passages</span>${f.restricted ? `<span class="badge b-warn">${ICON.lock} restricted</span>` : ""}${f.excluded ? `<span class="badge b-bad">excluded</span>` : ""}</span></button>`; }).join("") : "";
+  GROUPS.forEach(([t, l]) => { html += block(l, d.filter((f) => f.doc_type === t && !f.excluded)); });
+  html += block("Claim files and records", d.filter((f) => !used.has(f.file) && !f.excluded && (f.authority === 9 || f.claim_no)));
+  html += block("Other", d.filter((f) => !used.has(f.file) && !f.excluded));
+  html += block("Excluded from answers", d.filter((f) => f.excluded));
+  $("#dl").innerHTML = html || `<div class="empty">No documents.</div>`;
+  document.querySelectorAll(".ditem").forEach((b) => b.onclick = () => showDoc(b.dataset.f));
+}
+async function showDoc(file, cite) {
+  document.querySelectorAll(".ditem").forEach((b) => b.classList.toggle("active", b.dataset.f === file));
+  $("#dv").innerHTML = `<div class="empty">Loading…</div>`;
+  let d; try { d = await api("/api/documents/" + encodeURIComponent(file)); } catch (e) { $("#dv").innerHTML = `<div class="empty">${ICON.lock} ${esc(e.message)}</div>`; return; }
+  $("#dv").innerHTML = `<h3 style="margin:0 0 4px">${esc(d.file)}</h3><p class="muted" style="margin:0 0 16px">${d.chunks.length} passages${d.excluded ? ` · <span class="badge b-bad">excluded: ${esc(d.excluded)}</span>` : ""}</p>` +
+    d.chunks.map((c) => `<div class="chunk ${c.cite === cite ? "hl" : ""}" data-cite="${esc(c.cite)}"><div class="ch"><b>${esc(c.locator || "whole file")}</b>
+      <span class="badge ${c.status === "in_force" ? "b-ok" : c.status === "unreadable" ? "b-bad" : "b-warn"}">${esc((c.status || "").replace("_", " "))}</span>
+      ${c.version ? `<span class="badge">v${esc(c.version)}</span>` : ""}${c.effective_from ? `<span class="badge">from ${esc(String(c.effective_from).slice(0, 10))}</span>` : ""}${c.effective_to ? `<span class="badge">to ${esc(String(c.effective_to).slice(0, 10))}</span>` : ""}
+      ${c.authority ? `<span class="badge" title="precedence rank: 1 wording, 2 circular, 3 manual and SOP, 4 bulletin, 5 FAQ and brochure, 9 record">rank ${esc(c.authority)}</span>` : ""}
+      ${c.claim_no ? `<span class="badge b-brand">${esc(c.claim_no)}</span>` : ""}${(c.refs || []).length ? `<span class="badge b-info">refs ${esc(c.refs.join(", "))}</span>` : ""}
+      ${c.min_role && c.min_role !== "customer" ? `<span class="badge b-warn">${ICON.lock} ${esc(c.min_role.replace("_", " "))}</span>` : ""}${c.reader ? `<span class="badge">read by ${esc(c.reader)}</span>` : ""}</div>
+      <pre>${esc(c.text)}</pre></div>`).join("");
+  if (cite) { const el = document.querySelector(`.chunk[data-cite="${CSS.escape(cite)}"]`); el?.scrollIntoView({ block: "center" }); }
+}
+function openDoc(file, cite) {
+  if (S.view === "docs" && docsCache) { showDoc(file, cite); return; }
+  go("docs", { file, cite });
+}
+
+// ---------------- evaluation (staff) ----------------
+async function viewEvals() {
+  $("#view").innerHTML = topbar("Evaluation", "Scored by the organisers' kit/tools/score.py; retrieval measured separately") + `<div class="pad" id="eb"><div class="empty">Loading…</div></div>`;
+  const r = await api("/api/evals");
   const k = r.e2e.kit, x = r.e2e.extra, ret = r.retrieval;
   const stat = (n, l) => `<div class="card stat"><div class="n">${n}</div><div class="l">${l}</div></div>`;
-  const levels = k ? Object.entries(k.by_level || {}).map(([lv, s]) => {
-    const [g, , o] = s.split(" "); return `<tr><td>${esc(lv)}</td><td style="width:60%"><div class="bar"><i style="width:${100 * g / o}%"></i></div></td><td>${esc(s)}</td></tr>`;
-  }).join("") : "";
-  const paths = k ? Object.entries(k.questions_by_path || {}).map(([p, s]) => `<tr><td>${esc(p)}</td><td>${esc(s)}</td></tr>`).join("") : "";
-  const checks = k ? Object.entries(k.checks || {}).map(([c, n]) => `<tr><td>${esc(c.replace(/_/g, " "))}</td><td>${n}</td></tr>`).join("") : "";
-  const rec = ret ? ["raw", "resolved"].map((m) => { const z = ret.recall[m]; return `<tr><td>${m}</td><td>${z["recall@1"]}/${z.hops}</td><td>${z["recall@5"]}/${z.hops}</td><td>${z.mrr}</td></tr>`; }).join("") : "";
-  const safety = ret ? Object.entries(ret.safety).map(([c, n]) => `<tr><td>${esc(c.replace(/_/g, " "))}</td><td>${n}</td></tr>`).join("") : "";
-  const hist = (r.history || []).slice().reverse().map((h) => `<tr><td>${esc(h.when)}</td><td>${esc(h.set)}</td><td>${esc(h.label)}</td><td><b>${esc(h.points)}</b> / ${esc(h.possible)}</td><td>${esc(h.questions_passed)}</td><td>${esc(h.median_ms)}</td></tr>`).join("");
-  $("#evalBody").className = "";
-  $("#evalBody").innerHTML = `
-    <div class="grid">
-      ${k ? stat(`${k.points} / ${k.points_possible}`, "kit scenario points (scored by kit/tools/score.py)") : ""}
+  const rows = (o, f) => Object.entries(o || {}).map(f).join("");
+  $("#eb").innerHTML = `<div class="stats">
+      ${k ? stat(`${k.points}<span class="muted" style="font-size:16px"> / ${k.points_possible}</span>`, "kit scenario points, latest run") : ""}
       ${k ? stat(k.questions_passed, "kit questions passed") : ""}
-      ${x ? stat(`${x.points} / ${x.points_possible}`, "our own unseen-style questions") : ""}
-      ${ret ? stat(`${ret.recall.resolved["recall@5"]} / ${ret.recall.resolved.hops}`, "retrieval hops with the deciding clause in the top 5") : ""}
+      ${ret ? stat(`${ret.recall.resolved["recall@5"]}<span class="muted" style="font-size:16px"> / ${ret.recall.resolved.hops}</span>`, "retrieval hops with the deciding clause in the top 5") : ""}
+      ${k ? stat((k.latency_ms?.median / 1000).toFixed(1) + " s", "median answer time") : ""}</div>
+    <div class="grid2">
+      <div class="card"><h4>Points by level</h4><table>${rows(k?.by_level, ([lv, s]) => { const [g, , o] = s.split(" "); return `<tr><td>${esc(lv)}</td><td><div class="bar"><i style="width:${100 * g / o}%"></i></div></td><td class="num">${esc(s)}</td></tr>`; })}</table></div>
+      <div class="card"><h4>Questions by pipeline path</h4><table>${rows(k?.questions_by_path, ([p, s]) => `<tr><td>${esc(p)}</td><td class="num">${esc(s)}</td></tr>`)}</table></div>
+      <div class="card"><h4>Checks the scorer does not make (want 0)</h4><table>${rows(k?.checks, ([c, n]) => `<tr><td>${esc(c.replace(/_/g, " "))}</td><td class="num"><span class="badge ${n ? "b-warn" : "b-ok"}">${n}</span></td></tr>`)}</table></div>
     </div>
-    <div class="grid" style="margin-top:14px">
-      <div class="card"><h2>Points by level</h2><table>${levels}</table><p class="hint">${esc(k?.label || "")} · ${esc(k?.when || "")}</p></div>
-      <div class="card"><h2>Questions by path</h2><table>${paths}</table></div>
-      <div class="card"><h2>Checks the scorer does not make (want 0)</h2><table>${checks}<tr><td>source precision</td><td>${k?.source_precision ?? "—"}</td></tr></table></div>
+    <div class="grid2">
+      <div class="card"><h4>Retrieval recall, 33 hops from the kit questions</h4><table><tr><th>Query</th><th class="num">at 1</th><th class="num">at 5</th><th class="num">MRR</th></tr>
+        ${ret ? ["raw", "resolved"].map((m) => { const z = ret.recall[m]; return `<tr><td>${m === "raw" ? "As asked" : "With plan fields"}</td><td class="num">${z["recall@1"]}/${z.hops}</td><td class="num">${z["recall@5"]}/${z.hops}</td><td class="num">${z.mrr}</td></tr>`; }).join("") : ""}</table></div>
+      <div class="card"><h4>Retrieval safety: every question as every role (want 0)</h4><table>${ret ? rows(ret.safety, ([c, n]) => `<tr><td>${esc(c.replace(/_/g, " "))}</td><td class="num"><span class="badge ${n ? "b-bad" : "b-ok"}">${n}</span></td></tr>`) : ""}</table></div>
     </div>
-    <div class="grid" style="margin-top:14px">
-      <div class="card"><h2>Retrieval recall (33 hops from the kit questions)</h2><table><tr><th>query</th><th>at 1</th><th>at 5</th><th>MRR</th></tr>${rec}</table><p class="hint">Raw: the question as asked. Resolved: with the fields a correct plan passes.</p></div>
-      <div class="card"><h2>Retrieval safety, every question as every role (want 0)</h2><table>${safety}</table></div>
-    </div>
-    <div class="card" style="margin-top:14px"><h2>Every run</h2><table><tr><th>when</th><th>set</th><th>what changed</th><th>points</th><th>questions</th><th>median ms</th></tr>${hist}</table></div>`;
+    <div class="card" style="overflow:auto"><h4>Every run</h4><table><tr><th>When</th><th>Set</th><th>What changed</th><th class="num">Points</th><th class="num">Questions</th><th class="num">Median ms</th></tr>
+      ${(r.history || []).slice().reverse().map((h) => `<tr><td>${esc(h.when)}</td><td>${esc(h.set)}</td><td>${esc(h.label)}</td><td class="num"><b>${esc(h.points)}</b> / ${esc(h.possible)}</td><td class="num">${esc(h.questions_passed)}</td><td class="num">${esc(h.median_ms)}</td></tr>`).join("")}</table></div>`;
 }
+
+// ---------------- about ----------------
+function viewAbout() {
+  $("#view").innerHTML = topbar("How it works", "One question, five stages") + `<div class="pad">
+  <div class="flow">
+    <div class="card step"><span class="k">1 · GUARD IN</span><b>Declines first</b>Legal advice, approvals and changes, and restricted files are declined before anything is read.</div>
+    <div class="card step"><span class="k">2 · PLAN</span><b>Code, not a model</b>Claim, policy and garage numbers, dates and the kind of question are read from the words. Ownership and written authorisation are checked here.</div>
+    <div class="card step"><span class="k">3 · TOOLS</span><b>Read-only</b>Claims database, a payable calculator built from the wording's own rates, garage status on a date, hybrid document search with reference following.</div>
+    <div class="card step"><span class="k">4 · COMPOSE</span><b>One model call</b>Reads numbered passages and records as data, returns the numbers of the passages that decide the answer.</div>
+    <div class="card step"><span class="k">5 · GUARD OUT</span><b>Sources by code</b>Sources are built from those passages. Phone, email and ID numbers are masked for the role. Planted text is dropped.</div>
+  </div>
+  <div class="grid2" style="margin-top:16px">
+    <div class="card"><h4>Who may see what</h4><table><tr><th>Role</th><th>Claims</th><th>Documents</th><th>Contact details</th></tr>
+      <tr><td><span class="role-tag customer">Customer</span></td><td>Own, or authorised in writing</td><td>Policy wording, add-ons, FAQ, brochure, grievance policy, own claim files</td><td>—</td></tr>
+      <tr><td><span class="role-tag">Executive</span></td><td>All</td><td>All LaneSure documents except restricted files</td><td>Last four characters</td></tr>
+      <tr><td><span class="role-tag claims_manager">Manager</span></td><td>All, with fraud flags</td><td>All, including SIU summaries</td><td>Full</td></tr></table>
+      <p class="muted" style="padding:0 16px 12px;font-size:12.5px">The role is read from LaneSure's staff and customer records at sign-in and carried in a signed token; the browser cannot choose it. Every /api call checks it on the server.</p></div>
+    <div class="card"><h4>Search</h4><div style="padding:12px 16px;font-size:13px;color:var(--ink2)">Filter by role, insurer, claim and the date in force, then word search and embeddings fused by rank, with clause and circular ids matched exactly. Each hit brings the sections, endorsements and definitions it points to. Drafts, proposals and withdrawn texts are shown to the model marked as not in force and never decide an answer. Database, calculator and garage questions use no model at all.</div></div>
+  </div></div>`;
+}
+
+// ---------------- start ----------------
+if ("speechSynthesis" in window) speechSynthesis.getVoices();
+if (S.token && S.user) api("/api/me").then(boot).catch(showLogin); else showLogin();
 </script>
 </body>
 </html>

@@ -21,6 +21,11 @@ from pydantic import BaseModel  # noqa: E402
 from app import config, pipeline  # noqa: E402  (config reads app/.env first)
 
 app = FastAPI(title="LaneSure claims assistant")
+
+
+def _include_web_api():
+    from app.web_api import router
+    app.include_router(router)
 WEB = config.ROOT / "app" / "web"
 RESULTS = config.ROOT / "eval" / "results"
 MAX_AUDIO = 8 * 1024 * 1024  # about four minutes of compressed speech
@@ -52,9 +57,9 @@ def ask(req: Ask):
         return {"answer": "Something went wrong while answering. Please try again.", "value": None, "sources": [], "refused": False}
 
 
-@app.post("/transcribe")
 async def transcribe(request: Request):
-    """Speech to text for the voice button (scenario D9): Groq's Whisper on the free plan. The audio is not stored."""
+    """Speech to text for voice mode (scenario D9), called by /api/transcribe after sign-in: Groq's Whisper on the
+    free plan. The audio is not stored."""
     audio = await request.body()
     if not audio or len(audio) > MAX_AUDIO:
         return JSONResponse({"error": "no audio, or longer than about four minutes"}, status_code=400)
@@ -74,21 +79,6 @@ async def transcribe(request: Request):
         return JSONResponse({"error": "speech to text failed; type the question instead"}, status_code=502)
 
 
-@app.get("/examples")
-def examples():
-    """Sample people and questions for the demo page, read from the kit's scenario list."""
-    out = []
-    p = config.ROOT / "kit" / "scenarios" / "questions.jsonl"
-    if p.exists():
-        for line in open(p, encoding="utf-8"):
-            if line.strip():
-                q = json.loads(line)
-                out.append({"id": q["id"], "question": q["question"], "user": q.get("user", {}),
-                            "conversation_id": q.get("conversation_id")})
-    return out
-
-
-@app.get("/evals")
 def evals():
     """Saved eval reports for the page: run history, the latest end-to-end summaries and retrieval recall.
     Raw replies are never served (they can quote customer records)."""
@@ -119,6 +109,8 @@ def health():
 def page():
     return FileResponse(WEB / "index.html")
 
+
+_include_web_api()
 
 if __name__ == "__main__":
     import uvicorn
