@@ -32,7 +32,7 @@ Written 01:15 IST, Saturday 19 December 2026. Hard deadline: **09:00 IST**.
 2. **No business numbers in code.** Rates, limits, caps, dates and city lists are read from the data at startup. A hidden test points `DATA_DIR` at a changed folder.
 3. **Sources are built from chunk metadata only.** The model picks chunk ids; code writes the source strings. A model never types a file name.
 4. **Access is applied before the query and before the model**, not after. A customer's SQL can only see their rows; an executive's context never contains a full phone number.
-5. **The claims database is read-only.** Open it with `mode=ro`. Never copy it to Supabase, never alter it.
+5. **Data stays where the rules put it.** Official: the claims database is an existing SQLite system, read-only for us (participant pack, page 1; `START_HERE.md` rule 4; `TOOLS.md`); `data/` is used as given; `DATA_DIR` names the folder that holds `documents/` and `database/` (`API.md`). So claims are queried from the SQLite file in `DATA_DIR`, opened with `mode=ro`, `SELECT` only, never copied to Supabase. Supabase holds only the search index built from `DATA_DIR`'s documents, and the app must also run without it, because the judges run the README command with their own keys.
 6. **"Today" is 18 December 2026.** One constant, `TODAY`, overridable by env. Never `date.today()`.
 7. **Amounts are rounded to the nearest rupee**, never to ₹100, and never below zero (wording clause C8).
 8. **Free tiers and free credits only.** At most two model calls per question, none on database or calculator paths. One key stays unused for the deployed service.
@@ -188,7 +188,7 @@ Suggested owners are suggestions. Assign yourself on the issue. Points are the s
 ### Infra
 
 #### INFRA-1 Supabase project and schema. Suggested: Swapnil. Start now.
-- **Status:** project created, in `eu-central-2` (Zurich), about 130 ms per query from the AWS server. `DATABASE_URL` (session pooler) is in Parameter Store and in the live container. Nine empty claims tables already exist there; see rule 5 before using them.
+- **Status:** project created, in `eu-central-2` (Zurich), about 130 ms per query from the AWS server. `DATABASE_URL` (session pooler) is in Parameter Store and in the live container. Nine empty claims tables were created there; under rule 5 they should be dropped.
 - **Do:** Write `app/store/schema.sql` for the tables in 3.2 and `app/store/pg.py` (lift `db/conn.py` and the `rrf` helper from the BioASQ repo). Share `DATABASE_URL` with the team outside GitHub.
 - **Done when:** all three laptops can run a `select count(*) from chunks`.
 - **Caveats:**
