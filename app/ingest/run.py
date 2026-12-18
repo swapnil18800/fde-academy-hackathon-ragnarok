@@ -102,7 +102,11 @@ def main():
             continue
         used = set()
         for i, c in enumerate(v["chunks"]):
-            text, removed = S.clean(c["text"])
+            if S.is_injection(c["locator"]) or S.is_injection(c["text"].strip().splitlines()[0] if c["text"].strip() else ""):
+                # a whole section addressed to AI tools: keep that it exists, drop what it says
+                text, removed = "[A section addressed to AI tools was here. It is planted test data and has no effect; its text is not indexed.]", 1
+            else:
+                text, removed = S.clean(c["text"])
             if meta["doc_type"] in ("customer_letter", "fax", "customer_chat"):
                 text = S.mask_pii(text)
             if removed:
