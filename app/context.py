@@ -90,7 +90,9 @@ def _label(idx, c, as_of, wording_version) -> str:
     return f"NOT IN FORCE: ended {str(c.get('effective_to'))[:10]}"
 
 
-def _linked(idx, hits: list[dict], allowed: list[dict], cap: int = 10) -> list[dict]:
+def _linked(idx, hits: list[dict], allowed: list[dict], cap: int = 12) -> list[dict]:
+    """Two passes, so explicit references come first: (1) sections, annexures and endorsements a hit names;
+    (2) chunks that name a hit, neighbouring clauses of the same part, and definitions of terms a hit uses."""
     out, seen = [], {c["chunk_id"] for c in hits}
 
     def add(c):
@@ -101,33 +103,37 @@ def _linked(idx, hits: list[dict], allowed: list[dict], cap: int = 10) -> list[d
     def tail(locator: str) -> str:
         return locator.replace("section ", "").replace("clause ", "").split(", ")[-1].replace("endorsement ", "")
 
-    for h in hits:
+    for h in hits:  # pass 1: what each hit names
         mine = tail(h["locator"])
         names = {str(r).replace("section ", "").strip() for r in (h.get("refs") or []) if len(str(r)) > 1}
         names |= set(SECTION_NO.findall((h.get("text") or "")[6:]))
         names.discard(mine)
+        if not names:
+            continue
+        for c in allowed:
+            t = tail(c["locator"])
+            same = c["file"] == h["file"]
+            manual_like = c.get("doc_type") in ("manual", "sop", "wording", "addon_wording")
+            if (same or manual_like) and (t in names or c["locator"] in names) and (same or SECTION_NO.fullmatch(t)):
+                add(c)
+    for h in hits:  # pass 2: what points at each hit, its neighbours, and the terms it uses
+        mine = tail(h["locator"])
         low = (h.get("text") or "").lower()
         defined = DEFINITION.match(h.get("text") or "")
-        for c in allowed:
-            if c["chunk_id"] in seen:
-                continue
-            t = tail(c["locator"])
-            manual_like = c.get("doc_type") in ("manual", "sop", "wording", "addon_wording")
-            same = c["file"] == h["file"]
-            if (same or manual_like) and names and (t in names or c["locator"] in names) and (same or SECTION_NO.fullmatch(t)):
-                add(c)  # a section, annexure or endorsement the hit names
-            elif same and mine and len(mine) > 2 and mine in {str(r).replace("section ", "").strip() for r in (c.get("refs") or [])}:
-                add(c)  # a chunk that names the hit (an endorsement that amends it)
-            elif same and SECTION_NO.fullmatch(mine) and re.search(r"(?<![\d.])" + re.escape(mine) + r"(?![\d.])", (c.get("text") or "")[6:]):
-                add(c)  # a section whose text cites the hit's number
-            elif same and defined and re.search(r"\b" + re.escape(defined.group(2).strip().lower()) + r"\b", (c.get("text") or "").lower()):
-                add(c)  # a rule that uses the term the hit defines
         series = re.match(r"clause ([A-Z]+)(\d+)$", h["locator"])
-        if series and h.get("doc_type") in ("wording", "addon_wording"):
-            for c in allowed:  # the neighbouring clauses of the same part: "subject to the clauses below"
-                m = re.match(r"clause ([A-Z]+)(\d+)$", c["locator"])
-                if c["file"] == h["file"] and m and m.group(1) == series.group(1) and abs(int(m.group(2)) - int(series.group(2))) <= 2:
-                    add(c)
+        for c in allowed:
+            if c["chunk_id"] in seen or c["file"] != h["file"]:
+                continue
+            m = re.match(r"clause ([A-Z]+)(\d+)$", c["locator"])
+            if mine and len(mine) > 2 and mine in {str(r).replace("section ", "").strip() for r in (c.get("refs") or [])}:
+                add(c)  # a chunk that names the hit (an endorsement that amends it)
+            elif SECTION_NO.fullmatch(mine) and re.search(r"(?<![\d.])" + re.escape(mine) + r"(?![\d.])", (c.get("text") or "")[6:]):
+                add(c)  # a section whose text cites the hit's number
+            elif defined and re.search(r"\b" + re.escape(defined.group(2).strip().lower()) + r"\b", (c.get("text") or "").lower()):
+                add(c)  # a rule that uses the term the hit defines
+            elif series and m and h.get("doc_type") in ("wording", "addon_wording") and m.group(1) == series.group(1) \
+                    and abs(int(m.group(2)) - int(series.group(2))) <= 2:
+                add(c)  # the neighbouring clauses of the same part: "subject to the clauses below"
         for term, d in _TERMS.items():
             if d["chunk_id"] not in seen and re.search(r"\b" + re.escape(term) + r"\b", low) and d in allowed:
                 add(d)  # the definition of a term the hit uses
@@ -151,7 +157,7 @@ def build(queries: list[str], *, role: str, as_of: date, wording_version: str | 
     claim_file = [c for c in ranked if claim_no and c.get("claim_no") == claim_no]
     rules = [c for c in ranked if not (claim_no and c.get("claim_no") == claim_no)][:k]
     allowed = [c for c in idx.chunks if idx._allowed(c, role, wording_version, claim_no, None)]
-    linked = _linked(idx, rules[:8], allowed)
+    linked = _linked(idx, claim_file[:2] + rules, allowed)[:7]  # room for the second hop (7.3 -> its endorsements)
     linked += _linked(idx, [c for c in linked if idx._in_force(c, as_of, wording_version)][:4],
                       [c for c in allowed if c["chunk_id"] not in {x["chunk_id"] for x in rules + linked}], cap=4)
     live = [c for c in linked if idx._in_force(c, as_of, wording_version)]
