@@ -161,3 +161,33 @@ Probe for finding 5, same index, query written in the documents' words: "car hau
 | 08:30 to 09:00 | Buffer. Submit |
 
 If time runs short, cut from the bottom of each plan. Never cut B2 and B7: declining and masking protect points everywhere.
+
+---
+
+## 7. Round 2, 05:30 to 07:30: two tracks that each answer a different question
+
+Live at 05:25: **103 of 110** on the kit set, web app with sign-in, roles, claims, documents, evaluation and voice. Freeze at 07:30, then video. Moin has left; the two tracks are Sanjay and Swapnil. Neither track touches the other's files.
+
+### Track A, Sanjay: "Is anything left in ingestion and retrieval?" (no model credits)
+
+Measure every change with `.venv/bin/python eval/eval_retrieval.py -v` and `python -m app.ingest.verify`. Keep a change only if resolved recall does not drop and verify stays 29 of 29.
+
+| # | Task | Why | Done when |
+|---|---|---|---|
+| A1 | Fold plurals in `tokenize` (`tyres` and `tyre` match) | D2 loses clause N2 on "tyre" | D2's rule hop is in the top 5 in raw mode |
+| A2 | Split the grievance policy into R1 to R4 and the FAQ into one passage per question | Unseen questions about complaint timelines should cite `R2`, not a whole page; the FAQ is quoted against the wording (D3) | New chunks have their own `locator`; recall unchanged or up |
+| A3 | Try to recover the damaged G-114 audit with a lenient reader (`pikepdf`, `pdfminer` with `strict=False`) | The judges look at how damaged files are handled. Recovering text, or showing exactly why nothing is recoverable, is the evidence | `INGESTION_AUDIT.md` says what was tried and what came out; nothing guessed |
+| A4 | Two retrieval decisions in `DECISIONS.md` with numbers | Explanation is a judging criterion | Hybrid plus exact ids (20 to 26 of 33); linked list kept apart (mixing lowered recall); reranker rejected (26 to 24) |
+
+### Track B, Swapnil: "Does it generalise, and is the miss the model or the pipeline?" (one paid-for-nothing run each)
+
+| # | Task | Why | Cost |
+|---|---|---|---|
+| B1 | After 05:30 IST, when OpenRouter's free daily quota resets, run the kit set once with a stronger free model first in `LLM_CHAIN` | The three live misses (D2, F1, F2) had the right passages; this shows whether the miss is the model or the pipeline. Watch latency: the limit is 60 s | about 60 free calls |
+| B2 | Run our 14 unseen-style questions (`--set extra`) once on the live URL | The judges ask questions that are not in the kit. This is our only measure of that | about 25 calls |
+| B3 | Project name, README diagram, `PRD.md`, `TEAM.md`, screenshots of each role's view and the voice flow | Submission | none |
+| B4 | Record the video from 07:30 (outline in `kit/hackathon/VIDEO.md`), with one question asked out loud for D9 | Judged | none |
+
+### On a local model (Ollama)
+
+It adds no scenario points: the judges call the deployed service, and a t3.small (2 GB) cannot run one. Its only use would be an offline judge for a faithfulness score in `EVALUATION.md`, a paragraph at most, for a 2 to 5 GB download. The deterministic checks already measure faithfulness (invented sources, ungrounded numbers, source precision). Skip it; spend the time on B1 to B4.
