@@ -1,14 +1,14 @@
-# [Your project name]
+# [Project name]: a claims desk assistant for LaneSure
 
 **Built at FDE Academy Hackathon RAGnarök** · FDE Academy Founding Summit, Goa · 18 to 19 December 2026 · Hiring partner: Algoleap
 
-> **Status: build in progress.** The design, contracts and open tasks are in [PLAN.md](PLAN.md). Lines in square brackets are still to be filled in.
+> **Status, 05:10 IST:** live, 103 of 110 checked points on the live URL ([SCORECARD.md](SCORECARD.md)). Lines in square brackets are still to be filled in.
 
-[One sentence: what your assistant does, and for whom.]
+Answers LaneSure's customers and claims staff from the policy documents and the claims database, names the clause that decides every answer, works out payable amounts from the wording, and declines what it must.
 
 | | |
 |---|---|
-| Live assistant | https://13-233-31-18.sslip.io/ask, and https://13-233-31-18.sslip.io/docs to try it |
+| Live assistant | https://13-233-31-18.sslip.io (web page with voice), API at https://13-233-31-18.sslip.io/ask |
 | Video walkthrough | [link, 8 to 10 minutes, see kit/hackathon/VIDEO.md] |
 | Team | [name and GitHub handle for each person] |
 
@@ -74,8 +74,8 @@ Our own evals, with the reasons for every lost point: `bash eval/run.sh http://1
 
 | Test | Result |
 |---|---|
-| RAGnarök scenarios, from [SCORECARD.md](SCORECARD.md) | [points] of 110 checked, plus voice |
-| Your own tests in `eval/` | [result] |
+| RAGnarök scenarios, from [SCORECARD.md](SCORECARD.md) | 103 of 110 checked, on the live URL, plus voice (D9) in the video |
+| Retrieval, 33 hops from the kit questions | deciding clause in the top 5: 28 of 33 with planner fields; 0 leaks across every role |
 
 The details are in [EVALUATION.md](EVALUATION.md), the product brief in [PRD.md](PRD.md) and the key decisions in [DECISIONS.md](DECISIONS.md).
 
