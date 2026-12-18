@@ -9,10 +9,21 @@ The instance reads them at every deploy (deploy/remote_deploy.sh). Nothing goes 
 import json
 import os
 import subprocess
+import sys
 import tempfile
 
 PROFILE, REGION, PREFIX = "ragnarok", "ap-south-1", "/ragnarok/"
-ENV = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "app", ".env")
+ENV = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "app", ".env"))
+KEY_NAMES = ("_API_KEY", "DATABASE_URL")
+
+if not os.path.exists(ENV):
+    sys.exit(f"{ENV} does not exist. Create it with:  cp app/.env.example app/.env\n"
+             "then paste the deployed service's keys into it and run this again.")
+filled = [l.split("=", 1)[0].strip() for l in open(ENV, encoding="utf-8-sig")
+          if "=" in l and not l.lstrip().startswith("#") and l.split("=", 1)[1].strip()]
+if not any(n.endswith(KEY_NAMES) for n in filled):
+    sys.exit(f"{ENV} has no key filled in yet (set so far: {', '.join(filled) or 'nothing'}).\n"
+             "Paste at least one model key, such as GROQ_API_KEY=..., and run this again.")
 
 sent = []
 for line in open(ENV, encoding="utf-8-sig"):
