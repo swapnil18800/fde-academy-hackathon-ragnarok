@@ -195,7 +195,7 @@ Suggested owners are suggestions. Assign yourself on the issue. Points are the s
   - Enable row-level security on every table with no policies, so the public REST key returns nothing. Restricted SIU text and ID numbers live here.
   - HNSW index is optional at about 500 rows; an exact scan is fast enough.
 
-#### INFRA-2 AWS instance with a live HTTPS URL. Suggested: Swapnil (the AWS account is his). Start now.
+#### INFRA-2 AWS instance with a live HTTPS URL. Done: https://13-233-31-18.sslip.io
 - **Do:** one EC2 `t3.small` (Amazon Linux 2023, 20 GB) in `ap-south-1` with an Elastic IP; security group open on 80 and 443 only; an instance role for Systems Manager and for reading `/ragnarok/*` parameters. `deploy/user_data.sh` installs Docker, clones this repository and runs `deploy/remote_deploy.sh`, which builds the image and starts the app behind Caddy.
 - **Done when:** `https://<host>/docs` opens in a private window, serving the starter.
 - **Caveats:**
@@ -205,11 +205,12 @@ Suggested owners are suggestions. Assign yourself on the issue. Points are the s
   - The browser microphone for the voice demo needs HTTPS. A bare `http://<ip>` URL is not enough.
   - Not always-free. Check the account has credits before launching; the rules allow free tiers and credits only.
 
-#### INFRA-3 GitHub Actions pipeline. Suggested: Swapnil. After INFRA-2.
+#### INFRA-3 GitHub Actions pipeline. Done: a push to `main` deploys.
 - **Do:** `.github/workflows/deploy.yml` (written). On every push and pull request: scorer self-test, `tests/` if present, and a start-up check of the service in mock mode. On a push to `main`: assume an AWS role through OIDC, ask Systems Manager to pull `main` and run `deploy/remote_deploy.sh` on the instance, then smoke-test the live URL. Set the repository variables `AWS_DEPLOY_ROLE_ARN`, `AWS_REGION`, `EC2_INSTANCE_ID`, `LIVE_URL`.
 - **Done when:** a push to `main` changes the live service without anyone touching the console.
 - **Caveats:**
   - The deploy job is skipped while `AWS_DEPLOY_ROLE_ARN` is empty, so the workflow is safe to merge before AWS exists.
+  - This repository's GitHub tokens use the immutable subject form (`repo:swapnil18800@64400320/fde-academy-hackathon-ragnarok@1502483748:ref:refs/heads/main`). The role's trust policy names it; a renamed repository or a deploy from another branch is refused.
   - The deploy role is trusted only for this repository's `main` branch and may only send that one command to that one instance.
   - Runtime settings (model keys, `DATABASE_URL`, `LLM_CHAIN`) are uploaded with `python3 deploy/push_env.py` from a laptop whose `app/.env` holds the deployed service's keys. A new setting needs a re-run and a redeploy.
   - Do not run the 53-question scorer in CI; it burns model quota.
