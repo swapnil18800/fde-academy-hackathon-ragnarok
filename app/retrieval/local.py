@@ -29,6 +29,7 @@ import numpy as np
 from rank_bm25 import BM25Okapi
 
 from .claimfile import infer_claim_numbers
+from .expand import LinkGraph
 
 ROOT = Path(__file__).resolve().parents[2]
 INDEX_DIR = Path(os.environ.get("INDEX_DIR", ROOT / "index"))
@@ -38,6 +39,7 @@ RRF_K = 60
 # gold set, BM25 at half weight beat equal weights (recall@5 15/19 against 14/19). Retune with eval/run_retrieval_eval.py.
 W_BM25 = float(os.environ.get("RRF_W_BM25", "0.5"))
 W_DENSE = float(os.environ.get("RRF_W_DENSE", "1.0"))
+LINK_SEEDS, LINK_CAP = 5, 8  # PLAN_ACCURACY.md A2: links from the top 5, at most 8
 NOT_A_RULE = 9  # PLAN.md 3.1 authority scale: 9 is letters, notes, calls and records
 TEXT_SUFFIXES = {".md", ".txt"}  # files whose line ends differ between the kit zip and a git checkout
 
@@ -126,6 +128,7 @@ def _file_hashes(data_dir: Path) -> set[str]:
 class SearchResult:
     in_force: list[dict] = field(default_factory=list)  # rules that apply, ranked
     not_in_force: list[dict] = field(default_factory=list)  # drafts, proposals, superseded, unreadable: explanation only
+    linked: list[dict] = field(default_factory=list)  # one hop from the top in-force hits: refs, definitions (expand.py)
     query_ids: list[str] = field(default_factory=list)
 
 
@@ -135,6 +138,7 @@ class LocalIndex:
         present = _file_hashes(data_dir)
         self.chunks = [c for c in self.chunks if c.get("sha256") in present]
         self.claim_no_inferred = infer_claim_numbers(self.chunks, data_dir, index_dir)  # field note, recording
+        self.links = LinkGraph(self.chunks)
         self.bm25 = BM25Okapi([tokenize(f"{c['file']} {c['locator']} {c['text']}") for c in self.chunks])
         self.vecs = None
         self.embedder = None
@@ -216,7 +220,7 @@ class LocalIndex:
 
     def search(self, query: str, *, role: str, as_of: date, wording_version: str | None = None,
                claim_no: str | None = None, doc_types: list[str] | None = None, k: int = 8,
-               use_dense: bool = True, use_exact: bool = True) -> SearchResult:
+               use_dense: bool = True, use_exact: bool = True, use_links: bool = True) -> SearchResult:
         ids = extract_ids(query) if use_exact else []
         live, dormant = [], []
         for i, c in enumerate(self.chunks):
@@ -231,12 +235,23 @@ class LocalIndex:
             for i, s in [(i, 9.0) for i in pinned if i in ranked_ids] + ranked:
                 if i not in seen:
                     seen.add(i)
-                    out.append({**self.chunks[i], "score": round(s, 4)})
+                    out.append((i, s))
             return out[:n]
 
+        def chunk(i, **extra):
+            return {**self.chunks[i], **extra}
+
+        top = pack(self._rank(query, live, ids, use_dense), k)
+        rest = pack(self._rank(query, dormant, ids, use_dense), max(3, k // 2))
+        linked = []
+        if use_links:
+            seeds = [i for i, _ in top[:LINK_SEEDS]]
+            for j, kind, s in self.links.linked(seeds, set(live) | set(dormant), {i for i, _ in top}, cap=LINK_CAP):
+                linked.append(chunk(j, link=kind, linked_from=self.chunks[s]["cite"], in_force=j in set(live)))
         return SearchResult(
-            in_force=pack(self._rank(query, live, ids, use_dense), k),
-            not_in_force=pack(self._rank(query, dormant, ids, use_dense), max(3, k // 2)),
+            in_force=[chunk(i, score=round(s, 4)) for i, s in top],
+            not_in_force=[chunk(i, score=round(s, 4)) for i, s in rest],
+            linked=linked,
             query_ids=ids,
         )
 
