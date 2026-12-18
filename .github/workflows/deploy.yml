@@ -1,0 +1,98 @@
+name: test-and-deploy
+
+# Every push and pull request is tested. A push to main is then deployed to the EC2 instance.
+# No AWS keys are stored in GitHub: the deploy job gets short-lived credentials through OIDC
+# and asks AWS Systems Manager to run deploy/remote_deploy.sh on the instance.
+#
+# Repository variables (Settings > Secrets and variables > Actions > Variables):
+#   AWS_DEPLOY_ROLE_ARN  role this workflow may assume; deploy is skipped while it is empty
+#   AWS_REGION           ap-south-1
+#   EC2_INSTANCE_ID      the instance that runs the assistant
+#   LIVE_URL             https://<host>, used for the smoke test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: app/requirements.txt
+      - name: Install
+        run: pip install -r app/requirements.txt
+      - name: Scorer self-test
+        run: python kit/tools/score.py --selftest
+      - name: Unit tests
+        run: |
+          if [ -d tests ]; then pip install pytest && pytest -q tests; else echo "no tests/ folder yet"; fi
+      - name: The service starts and follows the reply contract (no model calls)
+        env:
+          LLM_MOCK: "1"
+          PORT: "8000"
+        run: |
+          python app/app.py > server.log 2>&1 &
+          for i in $(seq 1 60); do curl -fsS -o /dev/null http://127.0.0.1:8000/docs && break; sleep 1; done
+          curl -fsS -X POST http://127.0.0.1:8000/ask -H 'content-type: application/json' \
+            -d '{"question":"How soon after a loss must a claim be intimated?","user":{"id":"ST-003","role":"claims_executive"},"conversation_id":null}' \
+            | python -c "import sys, json; r = json.load(sys.stdin); assert {'answer', 'value', 'sources', 'refused'} <= set(r), r; print('reply contract ok')" \
+            || { cat server.log; exit 1; }
+
+  deploy:
+    needs: test
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && vars.AWS_DEPLOY_ROLE_ARN != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      id-token: write
+      contents: read
+    env:
+      INSTANCE: ${{ vars.EC2_INSTANCE_ID }}
+      LIVE_URL: ${{ vars.LIVE_URL }}
+    steps:
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+      - name: Deploy on the instance
+        run: |
+          CMD_ID=$(aws ssm send-command \
+            --instance-ids "$INSTANCE" \
+            --document-name AWS-RunShellScript \
+            --comment "deploy ${GITHUB_SHA::7}" \
+            --timeout-seconds 600 \
+            --parameters 'commands=["cd /srv/app && git fetch -q origin main && git reset -q --hard origin/main && bash deploy/remote_deploy.sh"]' \
+            --query Command.CommandId --output text)
+          echo "command $CMD_ID"
+          for i in $(seq 1 120); do
+            STATUS=$(aws ssm get-command-invocation --command-id "$CMD_ID" --instance-id "$INSTANCE" --query Status --output text 2>/dev/null || echo Pending)
+            case "$STATUS" in Success|Failed|TimedOut|Cancelled) break ;; esac
+            sleep 10
+          done
+          aws ssm get-command-invocation --command-id "$CMD_ID" --instance-id "$INSTANCE" --query StandardOutputContent --output text | tail -n 40
+          if [ "$STATUS" != "Success" ]; then
+            aws ssm get-command-invocation --command-id "$CMD_ID" --instance-id "$INSTANCE" --query StandardErrorContent --output text | tail -n 40
+            echo "deploy ended as $STATUS"; exit 1
+          fi
+      - name: Smoke test the live URL
+        if: env.LIVE_URL != ''
+        run: |
+          for i in $(seq 1 30); do curl -fsS -o /dev/null "$LIVE_URL/docs" && break; sleep 5; done
+          curl -fsS -X POST "$LIVE_URL/ask" -H 'content-type: application/json' \
+            -d '{"question":"How many claims are currently waiting for a Claims Manager?","user":{"id":"ST-003","role":"claims_executive"},"conversation_id":null}' \
+            | python3 -c "import sys, json; r = json.load(sys.stdin); assert {'answer', 'value', 'sources', 'refused'} <= set(r), r; print('live reply contract ok')"

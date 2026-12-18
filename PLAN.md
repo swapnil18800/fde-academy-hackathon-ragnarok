@@ -36,7 +36,7 @@ Written 01:15 IST, Saturday 19 December 2026. Hard deadline: **09:00 IST**.
 6. **"Today" is 18 December 2026.** One constant, `TODAY`, overridable by env. Never `date.today()`.
 7. **Amounts are rounded to the nearest rupee**, never to ₹100, and never below zero (wording clause C8).
 8. **Free tiers and free credits only.** At most two model calls per question, none on database or calculator paths. One key stays unused for the deployed service.
-9. **Never commit a key.** `app/.env` is git-ignored. Keys go in GitHub secrets and the ECS task environment.
+9. **Never commit a key.** `app/.env` is git-ignored. Runtime keys go in AWS Parameter Store under `/ragnarok/`. GitHub holds no keys at all.
 10. **Answer within 60 seconds.** Startup must not OCR or transcribe anything that is already cached.
 11. **Python 3.12** (`uv venv --python 3.12`), to match the Dockerfile. Local default on one laptop is 3.15.
 12. **`kit/` is the organisers' material and is never edited.** Its documents quote paths from the original layout; from the root, prefix them with `kit/`. Score with `python kit/tools/score.py --key kit/scenarios/key.jsonl --scorecard SCORECARD.md`.
@@ -78,7 +78,7 @@ flowchart TB
 
 **Why this shape.** About 40 of the 110 checked points are decided by the database, arithmetic and access rules, about 35 by clause retrieval, about 35 by messy files. So the model only parses the question and words the answer; code does the arithmetic, the access control and the citations.
 
-**Stack.** FastAPI. Supabase Postgres (pgvector `halfvec(384)` + `tsvector`). fastembed `bge-small-en-v1.5`. SQLite for claims. Free model chain: Gemini Flash, then Groq, then OpenRouter. AWS ECS Express Mode, region `ap-south-1`. GitHub Actions.
+**Stack.** FastAPI. Supabase Postgres (pgvector `halfvec(384)` + `tsvector`). fastembed `bge-small-en-v1.5`. SQLite for claims. Free model chain: Gemini Flash, then Groq, then OpenRouter. AWS EC2 (`t3.small`, Amazon Linux 2023) with Caddy in front for HTTPS, region `ap-south-1`. GitHub Actions, deploying through OIDC and Systems Manager with no stored AWS keys.
 
 ---
 
@@ -169,6 +169,7 @@ app/
 index/                chunks.jsonl + media cache, committed
 eval/                 retrieval_gold.jsonl, run_retrieval_eval.py, questions.jsonl, key.jsonl
 .github/workflows/    deploy.yml
+deploy/               remote_deploy.sh, user_data.sh, Caddyfile, aws_profile_from_csv.py, push_env.py
 kit/                  the organisers' material, unmodified
   hackathon/          the brief (START_HERE, SCENARIOS, PRIMER, API, DATA, TOOLS, VIDEO)
   data/               LaneSure's documents and claims database (default DATA_DIR)
@@ -194,23 +195,26 @@ Suggested owners are suggestions. Assign yourself on the issue. Points are the s
   - Enable row-level security on every table with no policies, so the public REST key returns nothing. Restricted SIU text and ID numbers live here.
   - HNSW index is optional at about 500 rows; an exact scan is fast enough.
 
-#### INFRA-2 AWS service with a live URL. Suggested: Sanjay. Start now.
-- **Do:** ECR repository, then an ECS Express Mode service from the image of the **starter as it is in `app/` now**, in `ap-south-1`, port 8000. Put the URL in the README.
-- **Done when:** `https://<url>/docs` opens in a private window by 01:45.
+#### INFRA-2 AWS instance with a live HTTPS URL. Suggested: Swapnil (the AWS account is his). Start now.
+- **Do:** one EC2 `t3.small` (Amazon Linux 2023, 20 GB) in `ap-south-1` with an Elastic IP; security group open on 80 and 443 only; an instance role for Systems Manager and for reading `/ragnarok/*` parameters. `deploy/user_data.sh` installs Docker, clones this repository and runs `deploy/remote_deploy.sh`, which builds the image and starts the app behind Caddy.
+- **Done when:** `https://<host>/docs` opens in a private window, serving the starter.
 - **Caveats:**
-  - App Runner has been closed to new AWS accounts since 30 April 2026. Use it only if the account already had it.
-  - Follow AWS's Express Mode getting-started page; nobody here has run it before.
-  - It must be HTTPS: the browser microphone for the voice demo needs a secure origin. Fallback is a Lambda container with a function URL, not bare EC2.
-  - Not always-free. Run on new-account credits only.
+  - The access key that exists is a **root** key. It is used once, from one laptop, to create the resources, and then deleted in the console. It never goes into GitHub, a file in this repository, or a chat.
+  - No port 22. Shell access is through Systems Manager Session Manager.
+  - HTTPS comes from Caddy. With a domain, point an A record at the Elastic IP (in Cloudflare: DNS only, grey cloud) and put the host name in `/srv/site_host`. Without one, the host is `<ip-with-dashes>.sslip.io`.
+  - The browser microphone for the voice demo needs HTTPS. A bare `http://<ip>` URL is not enough.
+  - Not always-free. Check the account has credits before launching; the rules allow free tiers and credits only.
 
-#### INFRA-3 GitHub Actions pipeline. Suggested: Sanjay. After INFRA-2.
-- **Do:** `.github/workflows/deploy.yml` on push to `main`: tests (`python kit/tools/score.py --selftest`, calculator tests), build, push to ECR, update the service, one smoke call to `/ask`.
+#### INFRA-3 GitHub Actions pipeline. Suggested: Swapnil. After INFRA-2.
+- **Do:** `.github/workflows/deploy.yml` (written). On every push and pull request: scorer self-test, `tests/` if present, and a start-up check of the service in mock mode. On a push to `main`: assume an AWS role through OIDC, ask Systems Manager to pull `main` and run `deploy/remote_deploy.sh` on the instance, then smoke-test the live URL. Set the repository variables `AWS_DEPLOY_ROLE_ARN`, `AWS_REGION`, `EC2_INSTANCE_ID`, `LIVE_URL`.
 - **Done when:** a push to `main` changes the live service without anyone touching the console.
 - **Caveats:**
-  - Secrets (`AWS_*`, `DATABASE_URL`, model keys) go in GitHub secrets. Never echo them in a step.
+  - The deploy job is skipped while `AWS_DEPLOY_ROLE_ARN` is empty, so the workflow is safe to merge before AWS exists.
+  - The deploy role is trusted only for this repository's `main` branch and may only send that one command to that one instance.
+  - Runtime settings (model keys, `DATABASE_URL`, `LLM_CHAIN`) are uploaded with `python3 deploy/push_env.py` from a laptop whose `app/.env` holds the deployed service's keys. A new setting needs a re-run and a redeploy.
   - Do not run the 53-question scorer in CI; it burns model quota.
   - Ingestion does not run in CI. It runs on a laptop.
-  - Bake the fastembed model into the image so startup does not download it.
+  - The image is built on the instance at each deploy (one to three minutes). Bake the fastembed model into the image so startup does not download it.
 
 ### Ingestion. Suggested: Moin
 

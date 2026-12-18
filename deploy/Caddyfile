@@ -1,0 +1,5 @@
+# SITE_HOST is a host name (Caddy then gets a certificate and serves HTTPS) or ":80" (plain HTTP).
+{$SITE_HOST::80} {
+	encode gzip
+	reverse_proxy app:8000
+}
