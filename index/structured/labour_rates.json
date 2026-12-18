@@ -1,0 +1,61 @@
+{
+ "year": 2026,
+ "multipliers": {
+  "Tier 1": 1.25,
+  "Tier 2": 1.0,
+  "Tier 3": 0.85
+ },
+ "rates": [
+  {
+   "operation": "Painting",
+   "unit": "per panel",
+   "base": 2400.0,
+   "tier1": 3000.0,
+   "tier2": 2400.0,
+   "tier3": 2040.0
+  },
+  {
+   "operation": "Denting",
+   "unit": "per panel",
+   "base": 1500.0,
+   "tier1": 1875.0,
+   "tier2": 1500.0,
+   "tier3": 1275.0
+  },
+  {
+   "operation": "Bumper refit",
+   "unit": "per bumper",
+   "base": 600.0,
+   "tier1": 750.0,
+   "tier2": 600.0,
+   "tier3": 510.0
+  },
+  {
+   "operation": "Windshield fitting",
+   "unit": "per glass",
+   "base": 1200.0,
+   "tier1": 1500.0,
+   "tier2": 1200.0,
+   "tier3": 1020.0
+  },
+  {
+   "operation": "Wheel alignment",
+   "unit": "per vehicle",
+   "base": 900.0,
+   "tier1": 1125.0,
+   "tier2": 900.0,
+   "tier3": 765.0
+  },
+  {
+   "operation": "Engine overhaul labour",
+   "unit": "per engine",
+   "base": 18000.0,
+   "tier1": 22500.0,
+   "tier2": 18000.0,
+   "tier3": 15300.0
+  }
+ ],
+ "ignored_sheets": [
+  "Rates_2025_superseded"
+ ]
+}

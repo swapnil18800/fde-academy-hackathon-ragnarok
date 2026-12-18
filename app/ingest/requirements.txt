@@ -1,0 +1,11 @@
+# Ingestion runs on a laptop, never in the container (PLAN INFRA-3). Python 3.12.
+pypdf
+pdfplumber
+pypdfium2
+openpyxl
+requests
+numpy
+cryptography
+fastembed
+# optional local fallback for audio when no OpenRouter audio model answers
+# faster-whisper

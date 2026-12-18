@@ -1,0 +1,50 @@
+[
+ {
+  "no": "E-03",
+  "amends": "4.9",
+  "change": "Survey assignment within one working day in Metro Cities",
+  "effective": "1 June 2026",
+  "status": "Approved",
+  "in_force": true
+ },
+ {
+  "no": "E-05",
+  "amends": "7.3",
+  "change": "Towing outside a Metro City raised to ₹2,000",
+  "effective": "1 July 2026",
+  "status": "Withdrawn on 20 July 2026",
+  "in_force": false
+ },
+ {
+  "no": "E-06",
+  "amends": "Annexure A",
+  "change": "Loan NOC added",
+  "effective": "1 August 2026",
+  "status": "Approved",
+  "in_force": true
+ },
+ {
+  "no": "E-07",
+  "amends": "7.3",
+  "change": "Towing outside a Metro City: the limit is ₹2,500 per claim. The Metro City limit is unchanged.",
+  "effective": "1 November 2026",
+  "status": "Approved",
+  "in_force": true
+ },
+ {
+  "no": "E-08",
+  "amends": "9.4",
+  "change": "Aadhaar masking extended to scanned documents",
+  "effective": "15 November 2026",
+  "status": "Approved",
+  "in_force": true
+ },
+ {
+  "no": "E-09",
+  "amends": "7.3",
+  "change": "Towing within a Metro City raised to ₹4,000 per claim",
+  "effective": "1 January 2027",
+  "status": "Proposed, not approved",
+  "in_force": false
+ }
+]

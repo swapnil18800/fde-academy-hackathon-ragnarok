@@ -12,3 +12,6 @@ venv/
 *.log
 .DS_Store
 answers.jsonl
+
+# Ingestion: embedding cache entries are rebuilt cheaply; model transcriptions in index/media are committed (PLAN rule 10)
+index/media/emb-*
