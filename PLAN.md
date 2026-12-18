@@ -188,7 +188,8 @@ Suggested owners are suggestions. Assign yourself on the issue. Points are the s
 ### Infra
 
 #### INFRA-1 Supabase project and schema. Suggested: Swapnil. Start now.
-- **Do:** create the project in Mumbai (`ap-south-1`). Write `app/store/schema.sql` for the tables in 3.2 and `app/store/pg.py` (lift `db/conn.py` and the `rrf` helper from the BioASQ repo). Share `DATABASE_URL` with the team outside GitHub.
+- **Status:** project created, in `eu-central-2` (Zurich), about 130 ms per query from the AWS server. `DATABASE_URL` (session pooler) is in Parameter Store and in the live container. Nine empty claims tables already exist there; see rule 5 before using them.
+- **Do:** Write `app/store/schema.sql` for the tables in 3.2 and `app/store/pg.py` (lift `db/conn.py` and the `rrf` helper from the BioASQ repo). Share `DATABASE_URL` with the team outside GitHub.
 - **Done when:** all three laptops can run a `select count(*) from chunks`.
 - **Caveats:**
   - Use the **session pooler** connection string from the dashboard's Connect button. The free-tier direct connection is IPv6-only and fails from GitHub runners and AWS.
