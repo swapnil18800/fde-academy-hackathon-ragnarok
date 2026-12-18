@@ -5,7 +5,7 @@ Written 01:15 IST, Saturday 19 December 2026. Hard deadline: **09:00 IST**.
 
 **How to use this page**
 
-1. Read section 1 (caveats). Every item there has cost a team points.
+1. Read section 1 (caveats). Every item there can cost us points.
 2. Read section 3 (contracts). They are frozen; change them only by telling the other two.
 3. Pick a task in section 5, assign yourself the matching GitHub issue, and work on a branch named after the task id (`ing-3-scans`).
 4. Tick the issue's "Done when" list before you close it.
