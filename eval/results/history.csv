@@ -4,3 +4,4 @@ when,set,target,label,points,possible,questions_passed,median_ms,errors
 2026-12-19 04:32,kit,http://127.0.0.1:8000/ask,pipeline v1 local,101,110,49/53,1296,0
 2026-12-19 04:36,kit,http://127.0.0.1:8000/ask,v2: rewrite; id-free queries; precedence rule; sibling clauses,59,110,32/53,14,0
 2026-12-19 04:45,kit,http://127.0.0.1:8000/ask,v2 rerun with rate-limit waits,103,110,50/53,29,0
+2026-12-19 05:06,kit,https://13-233-31-18.sslip.io/ask,live: pipeline + Sanjay A1/A2,103,110,50/53,2050,0

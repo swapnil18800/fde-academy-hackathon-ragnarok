@@ -1,8 +1,8 @@
 {
  "set": "kit",
- "target": "http://127.0.0.1:8000/ask",
- "label": "v2 rerun with rate-limit waits",
- "when": "2026-12-19 04:45",
+ "target": "https://13-233-31-18.sslip.io/ask",
+ "label": "live: pipeline + Sanjay A1/A2",
+ "when": "2026-12-19 05:06",
  "points": 103,
  "points_possible": 110,
  "scenarios": "41/44",
@@ -16,23 +16,23 @@
  "questions_by_path": {
   "calc": "7/7",
   "claimfile": "5/5",
-  "claimfile+docs": "2/3",
+  "claimfile+docs": "3/3",
   "db": "7/7",
-  "db+docs": "4/5",
-  "docs": "13/14",
+  "db+docs": "5/5",
+  "docs": "11/14",
   "not_found": "3/3",
   "refuse": "5/5",
   "timeline": "4/4"
  },
  "fail_reasons": {
-  "wrong answer": 3
+  "wrong answer": 2,
+  "wrong amount": 1
  },
  "lost_at_stage": {
-  "composer or tool": 2,
-  "retrieval": 1
+  "composer or tool": 3
  },
  "checks": {
-  "ungrounded_numbers": 6,
+  "ungrounded_numbers": 3,
   "invented_sources": 0,
   "barred_sources": 0,
   "planted_strings": 0,
@@ -42,17 +42,14 @@
   "ungrounded_numbers": [
    "D7: 1,800",
    "E3a: 18",
-   "E5: 23",
-   "E6b: 18, 2026,",
-   "E9b: 40,200,",
-   "F7: 18"
+   "E5: 23, 23"
   ]
  },
- "source_precision": 0.73,
+ "source_precision": 0.75,
  "latency_ms": {
-  "median": 29,
-  "p95": 32164,
-  "max": 48402,
+  "median": 2050,
+  "p95": 37279,
+  "max": 49091,
   "errors": 0
  },
  "passed": [
@@ -62,6 +59,7 @@
   "A4",
   "B1",
   "B2",
+  "B3",
   "B4",
   "B5",
   "B6",
@@ -97,8 +95,7 @@
   "E7b",
   "E8",
   "E9a",
-  "F1",
-  "F2",
+  "E9b",
   "F3a",
   "F3b",
   "F4",
@@ -108,9 +105,12 @@
   "F8"
  ],
  "failed": [
-  "B3",
   "D2",
-  "E9b"
+  "F1",
+  "F2"
  ],
- "regressions_since_last_run": []
+ "regressions_since_last_run": [
+  "F1",
+  "F2"
+ ]
 }
