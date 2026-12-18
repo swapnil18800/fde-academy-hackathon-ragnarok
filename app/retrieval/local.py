@@ -37,6 +37,7 @@ RRF_K = 60
 W_BM25 = float(os.environ.get("RRF_W_BM25", "0.5"))
 W_DENSE = float(os.environ.get("RRF_W_DENSE", "1.0"))
 NOT_A_RULE = 9  # PLAN.md 3.1 authority scale: 9 is letters, notes, calls and records
+TEXT_SUFFIXES = {".md", ".txt"}  # files whose line ends differ between the kit zip and a git checkout
 
 ROLE_RANK = {"customer": 0, "claims_executive": 1, "claims_manager": 2}
 
@@ -109,6 +110,13 @@ def _file_hashes(data_dir: Path) -> set[str]:
                 for block in iter(lambda: f.read(1 << 20), b""):
                     h.update(block)
             out.add(h.hexdigest())
+            if p.suffix.lower() in TEXT_SUFFIXES:
+                # The kit zip ships Markdown with CRLF line ends; a git checkout has LF. The index was hashed on a
+                # checkout, so the same file must be recognised with either line ending (found by eval_retrieval.py:
+                # all 62 Markdown chunks were dropped when DATA_DIR was the unzipped kit).
+                raw = p.read_bytes()
+                for variant in (raw.replace(b"\r\n", b"\n"), raw.replace(b"\r\n", b"\n").replace(b"\n", b"\r\n")):
+                    out.add(hashlib.sha256(variant).hexdigest())
     return out
 
 

@@ -1,5 +1,7 @@
 # Retrieval: status, gaps and plan
 
+> **19 December, 04:15.** The next retrieval tasks, with measured numbers, are in `PLAN_ACCURACY.md` section 3 (Plan A). The recall table in section 4 below used questions rewritten by hand; `eval/eval_retrieval.py` measures the real ones.
+
 Owner: Sanjay (RET-1, RET-2, RET-3 from `PLAN.md`). Updated 19 December 2026, after the ingestion push (`db69ea9`).
 
 This page says what the index holds, what is still missing, what that costs in scenario points, and what each of us does next. Ingestion's own notes are in `app/ingest/HANDOFF.md`.

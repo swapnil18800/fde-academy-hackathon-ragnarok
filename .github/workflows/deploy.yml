@@ -41,6 +41,8 @@ jobs:
       - name: Unit tests
         run: |
           if [ -d tests ]; then pip install pytest && pytest -q tests; else echo "no tests/ folder yet"; fi
+      - name: Retrieval safety checks and the data swap check (word search only, no model download)
+        run: python eval/eval_retrieval.py --no-dense
       - name: The service starts and follows the reply contract (no model calls)
         env:
           LLM_MOCK: "1"

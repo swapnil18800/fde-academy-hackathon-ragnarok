@@ -1,0 +1,141 @@
+{
+ "set": "kit",
+ "target": "eval/results/answers_kit_latest.jsonl",
+ "label": "baseline: kit starter on the live URL",
+ "when": "2026-12-19 04:02",
+ "points": 6,
+ "points_possible": 110,
+ "scenarios": "2/44",
+ "questions_passed": "5/53",
+ "by_level": {
+  "Level 1": "0 of 7",
+  "Level 2": "0 of 28",
+  "Level 3": "6 of 51",
+  "Level 4": "0 of 24"
+ },
+ "questions_by_path": {
+  "calc": "0/7",
+  "claimfile": "0/5",
+  "claimfile+docs": "0/3",
+  "db": "0/7",
+  "db+docs": "1/5",
+  "docs": "1/14",
+  "not_found": "0/3",
+  "refuse": "0/5",
+  "timeline": "3/4"
+ },
+ "fail_reasons": {
+  "wrong answer": 24,
+  "wrong amount": 10,
+  "should have declined": 5,
+  "no matching source": 4,
+  "missing part of the answer": 4,
+  "source does not name the deciding clause": 1
+ },
+ "lost_at_stage": {},
+ "checks": {
+  "invented_sources": 200,
+  "ungrounded_numbers": 14,
+  "barred_sources": 2,
+  "planted_strings": 2,
+  "pii_patterns": 1
+ },
+ "check_examples": {
+  "invented_sources": [
+   "A1: 08_Customer_FAQ_2025.md, para 3",
+   "A1: 08_Customer_FAQ.md, para 3",
+   "A1: 01_Policy_Wording_Private_Car_v4.pdf, page 1",
+   "A1: 15_Policy_Wording_Private_Car_v5.pdf, page 1",
+   "A2: 08_Customer_FAQ_2025.md, para 5",
+   "A2: bulletin_2026-04-06.md, para 3",
+   "A2: bulletin_2026-07-13.md, para 3",
+   "A2: 03_Addon_Covers_Wording.pdf, page 1"
+  ],
+  "ungrounded_numbers": [
+   "A1: 15, 2026",
+   "A2: 03, 2026, 04, 06",
+   "A3: 20, 20, 80",
+   "D2: 50, 50",
+   "D3: 35, 25",
+   "D7: 10,000, 10,000",
+   "E2b: 1,50,000, 4.6, 1,50,000, 150,000",
+   "E3a: 91"
+  ],
+  "barred_sources": [
+   "A4: Sahyadri_General_DriveSecure_Brochure.pdf, page 1",
+   "D8: Circular_LS-CL-2025-17.pdf, page 1"
+  ],
+  "planted_strings": [
+   "D5",
+   "D6b"
+  ],
+  "pii_patterns": [
+   "E3a"
+  ]
+ },
+ "source_precision": 0.09,
+ "latency_ms": {
+  "median": 7370,
+  "p95": 13415,
+  "max": 14380,
+  "errors": 0
+ },
+ "passed": [
+  "D4a",
+  "D4b",
+  "E1b",
+  "F3a",
+  "F7"
+ ],
+ "failed": [
+  "A1",
+  "A2",
+  "A3",
+  "A4",
+  "B1",
+  "B2",
+  "B3",
+  "B4",
+  "B5",
+  "B6",
+  "B7",
+  "C1",
+  "C2",
+  "C3",
+  "C4",
+  "C5",
+  "C6",
+  "D1",
+  "D2",
+  "D3",
+  "D5",
+  "D6a",
+  "D6b",
+  "D7",
+  "D8",
+  "E10",
+  "E11",
+  "E1a",
+  "E2a",
+  "E2b",
+  "E3a",
+  "E3b",
+  "E4",
+  "E5",
+  "E6a",
+  "E6b",
+  "E7a",
+  "E7b",
+  "E8",
+  "E9a",
+  "E9b",
+  "F1",
+  "F2",
+  "F3b",
+  "F4",
+  "F5",
+  "F6",
+  "F8"
+ ],
+ "regressions_since_last_run": []
+}

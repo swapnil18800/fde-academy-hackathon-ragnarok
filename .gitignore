@@ -15,3 +15,6 @@ answers.jsonl
 
 # Ingestion: embedding cache entries are rebuilt cheaply; model transcriptions in index/media are committed (PLAN rule 10)
 index/media/emb-*
+
+# Eval runs: reports are kept, raw replies are not (a reply can quote customer records)
+eval/results/answers_*.jsonl

@@ -183,6 +183,8 @@ The root holds only our solution and the files the judges read there (`README.md
 
 ## 5. Tasks
 
+> **19 December, 04:15.** For the hours left, the task order and owners are in `PLAN_ACCURACY.md` (Plan A: retrieval, Plan B: pipeline). Sections 1 and 3 of this page still bind.
+
 Suggested owners are suggestions. Assign yourself on the issue. Points are the scenario points a task unlocks; many scenarios need two tasks.
 
 ### Infra
