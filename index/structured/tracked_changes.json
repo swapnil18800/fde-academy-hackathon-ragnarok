@@ -1,0 +1,18 @@
+{
+ "file": "25_Claims_Desk_SOP_v2.4_under_review.docx",
+ "status": "proposed",
+ "changes": [
+  {
+   "kind": "delete",
+   "author": "Head of Claims office",
+   "date": "2026-12-09T10:00:00Z",
+   "text": "48"
+  },
+  {
+   "kind": "insert",
+   "author": "Head of Claims office",
+   "date": "2026-12-09T10:00:00Z",
+   "text": "24"
+  }
+ ]
+}

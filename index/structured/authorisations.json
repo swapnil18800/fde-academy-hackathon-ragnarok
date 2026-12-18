@@ -1,0 +1,14 @@
+[
+ {
+  "file": "18_Customer_Letters/Authorisation_CL-26-0002846_scan.pdf",
+  "claim_no": "CL-26-0002846",
+  "policy_no": "LS-PC-26-004303",
+  "policyholder_name": "Vikram Bose",
+  "authorised_name": "Karan Bose",
+  "authorised_mobile_last4": "1381",
+  "scope": "status and amount payable of this claim only",
+  "signed": true,
+  "aadhaar_last4": "4426",
+  "mobile_on_letter_last4": "4002"
+ }
+]
