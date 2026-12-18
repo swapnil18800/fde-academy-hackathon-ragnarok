@@ -150,6 +150,25 @@ def guard_out(r: dict, role: str) -> dict:
 
 # ---------------- plan ----------------
 
+SPOKEN_CLAIM = re.compile(r"\bC\.?\s*L\.?[\s-]*((?:\d[\s-]*){9})(?!\d)", re.I)
+SPOKEN_POLICY = re.compile(r"\bL\.?\s*S\.?[\s-]*P\.?\s*C\.?[\s-]*((?:\d[\s-]*){8})(?!\d)", re.I)
+SPOKEN_GARAGE = re.compile(r"\bgarage\s+G[\s-]*(\d{3})\b", re.I)
+
+
+def normalise_ids(q: str) -> str:
+    """Ids as speech-to-text or a hurried typist writes them ("CL 26000 1184") in the records' own form."""
+    def claim(m):
+        d = re.sub(r"\D", "", m.group(1))
+        return f"CL-{d[:2]}-{d[2:]}"
+
+    def policy(m):
+        d = re.sub(r"\D", "", m.group(1))
+        return f"LS-PC-{d[:2]}-{d[2:]}"
+    q = SPOKEN_CLAIM.sub(claim, q)
+    q = SPOKEN_POLICY.sub(policy, q)
+    return SPOKEN_GARAGE.sub(lambda m: f"garage G-{m.group(1)}", q)
+
+
 def plan(question: str, user: dict, conversation_id: str | None) -> dict:
     q = question.strip()
     p = {"claims": [m.upper() for m in db.CLAIM_RX.findall(q)], "policy_no": None, "garage_id": None,
@@ -413,7 +432,7 @@ def answer(question: str, user: dict, conversation_id: str | None = None, debug:
     trace = {"ms": {}}
     user = {"id": str(user.get("id") or ""), "role": user.get("role") if user.get("role") in config.ROLES else "customer"}
     role = user["role"]
-    q = (question or "").strip()
+    q = normalise_ids((question or "").strip())
     if not q:
         return reply("Please ask a question about a LaneSure motor claim or policy.", None, [], False, trace, "none", debug)
 
