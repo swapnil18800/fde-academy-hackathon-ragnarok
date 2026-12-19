@@ -10,6 +10,7 @@ Updated 05:10 IST, 19 December 2026. Numbers below are from `eval/results/`; eve
 | Pipeline, first local run | 101 of 110 | 49 of 53 | Missed D1 (policy number in the search text), D2 (Hinglish), F1 ("hauled on a flatbed"), F2 (the Manual's cap taken over the wording) |
 | Plus a query rewrite call, id-free search text, a precedence rule, neighbouring clauses | 103 of 110 | 50 of 53 | Fixed D1, F1, F2. Missed B3 (yes/no value on a "who" question), D2, E9b |
 | Live URL, 06:26, after the id fix below and the OpenRouter fallback fix | 103 of 110 | 50 of 53 | Same misses: D2, F1, F2. No regressions. Median 0.6 s, because the replies are saved on the server |
+| **Live URL, 08:40, final (c57124a): Gemini in the chain, classifier, no-guess fallback, web-only follow-ups** | **103 of 110** | 50 of 53 | No regression from the evening's changes: same misses D2, F1, F2. `POST /ask` output unchanged; `SCORECARD.md` is this run |
 | Unseen-style set (`eval/extra_questions.jsonl`), live, 06:40 | 27 of 29 | 13 of 14 | Kit starter: 2 of 29. X14 (a question naming wording version 3) missed at retrieval; fixed in 76ef934 and checked on live (7 days, v3 clause F1). Median 24 s: fresh questions ran on the slowest fallback, as Groq's quota was spent |
 | **Live URL, after merging retrieval A1 and A2** | **103 of 110** | **50 of 53** | Level 1 7/7, Level 2 24/28, Level 3 48/51, Level 4 24/24. Missed D2, F1, F2: the passages were retrieved, the fallback model (gpt-oss-20b) decided wrongly. `SCORECARD.md` |
 
