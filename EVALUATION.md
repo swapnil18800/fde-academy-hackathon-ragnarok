@@ -67,3 +67,14 @@ bash eval/run.sh http://127.0.0.1:8000/ask
 `eval/eval_e2e.py` adds checks the scorer does not make: sources that match no chunk, sources from archived or draft chunks, planted strings, personal data patterns, numbers in a document answer that are in neither the cited chunks nor the question, and the share of cited sources the key accepts. Baseline on the starter: 200, 2, 2, 1, 14 and 0.09. Median answer time 7.4 s, slowest 14.4 s.
 
 RAGAS was not run: it needs a judge model for every question and would spend the free quota that answers them. The checks above measure the same things (context recall, context precision, faithfulness) without a model.
+
+## Free model quota and fallbacks, checked at 05:45 on 19 December
+
+- **Groq, rolling daily limit of 100 requests per model:** gpt-oss-20b and gpt-oss-120b were at 100 of 100, and qwen3.8-27b had 32 left. When the judges call the service, most model calls will go to the OpenRouter fallbacks.
+- **A failure found:** Nemotron 3.5 Super, a free reasoning model on OpenRouter, spent the whole token cap thinking and returned no reply. The short rewrite call, capped at 400 tokens, failed on it every time. GLM 5.3, the first OpenRouter fallback in the live chain, is also a reasoning model, but was rate-limited upstream and could not be tested. Gemma 4 is not a reasoning model.
+- **The fix, in `app/llm.py`:** OpenRouter calls ask for low reasoning effort with the reasoning excluded, and get at least 1,400 tokens. Measured on a compose-size prompt: Nemotron replied in 15 s at a 1,400-token cap, 26 s at 3,000. It was added as the last fallback because it is too slow to come first under the 60-second limit.
+- **Saved replies:** the server keeps every model reply on a host volume, keyed by prompt. A kit question asked again with the same passages costs no model call.
+
+## A regression found at 06:20, and the check that now guards it
+
+A kit run at 05:50 (OpenRouter models only, local) scored 72 of 110. It is recorded in `history.csv`, but it does not measure the models: the four calculator questions lost points without any model involved. The cause was our change for spoken claim numbers. It ate the space after a typed number ("CL-26-0004802 under" became "CL-26-0004802under"), so the plan found no claim, and payable, status and claim-file questions went to document search. It had been live since about 05:10. Fixed in `app/pipeline.py`. `tests/test_no_model_paths.py` now runs every kit question that needs no model through the pipeline in CI and checks each with the organisers' scorer. It fails on the old pattern.
