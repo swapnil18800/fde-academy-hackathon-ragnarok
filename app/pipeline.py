@@ -75,6 +75,19 @@ def to_english(q: str, lang: str | None, trace: dict) -> str | None:
     return en
 
 
+SCRIPTS = {"tamil": "\u0b80-\u0bff", "kannada": "\u0c80-\u0cff", "telugu": "\u0c00-\u0c7f", "malayalam": "\u0d00-\u0d7f",
+           "bengali": "\u0980-\u09ff", "gujarati": "\u0a80-\u0aff", "punjabi": "\u0a00-\u0a7f", "odia": "\u0b00-\u0b7f",
+           "hindi": "\u0900-\u097f", "marathi": "\u0900-\u097f"}
+
+
+def in_script(answer: str, lang: str) -> bool:
+    """Is the answer written in that language's script? Languages without a script of their own (Hinglish) pass."""
+    rng = next((v for k, v in SCRIPTS.items() if k in lang.lower()), None)
+    if lang.lower().startswith("hinglish"):
+        return not is_english(answer)
+    return True if rng is None else len(re.findall(f"[{rng}]", answer)) >= 10
+
+
 def in_language(r: dict, original: str, trace: dict) -> dict:
     """Web app only: an answer written by code (a status, a count, a decline) is put back into the person's language."""
     lang = trace.get("reply_lang")
@@ -94,8 +107,9 @@ def classify(q: str, trace: dict) -> str | None:
     if len(q.split()) > 8 or re.search(r"\d", q):
         return None
     name = LANGS.get(progress.lang() or "") if progress.web() else None
-    extra = (f"\nThe person chose {name} in the app; reply in the language the message is actually in "
-             f"(most likely {name}), in that language's own script.") if name and name != "English" else ""
+    extra = (f"\nReply in the language the message itself is written in (Hindi and Marathi look alike: decide by the "
+             f"words), in that language's own script. Only if you cannot tell, use {name}, the app's language setting."
+             ) if name and name != "English" else ""
     out = llm.ask_json(CLASSIFY.format(q=q) + extra, trace=trace, stage="classify", max_tokens=300, budget_s=6)
     if out is None:
         return INTRO if SMALL_TALK.match(q) else None
@@ -571,8 +585,8 @@ def answer(question: str, user: dict, conversation_id: str | None = None, debug:
     try:
         r = _answer(question, user, conversation_id, True)
         t = r.get("trace") or {}
-        if t.get("reply_lang") and not (t.get("path") or "").endswith("docs"):
-            r = in_language(r, question, t)  # documents answers are already written in the person's language
+        if t.get("reply_lang") and (not (t.get("path") or "").endswith("docs") or not in_script(r.get("answer") or "", t["reply_lang"])):
+            r = in_language(r, question, t)  # a documents answer is rewritten only if the model answered in English
         return r
     except Exception as e:  # noqa: BLE001
         err = f"{type(e).__name__}: {e}"
