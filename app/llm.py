@@ -88,6 +88,9 @@ def _try_chain(prompt, path, trace, stage, max_tokens, deadline):
             kwargs = dict(model=model, messages=[{"role": "user", "content": prompt}], max_tokens=max_tokens, temperature=0)
             if "gpt-oss" in model:
                 kwargs["extra_body"] = {"reasoning_effort": "low"}
+            elif "openrouter" in base_url:  # reasoning models there spend the token budget thinking unless told not to
+                kwargs["extra_body"] = {"reasoning": {"effort": "low", "exclude": True}}
+                kwargs["max_tokens"] = max(max_tokens, 1400)  # the cap counts thinking too; a short reply still ends early
             out = None
             for attempt in (1, 2):
                 try:
