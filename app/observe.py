@@ -245,7 +245,7 @@ def _langfuse_send(run: Run, result, error, now) -> None:
     attrs.update({"langfuse.observation.input": q_in, "langfuse.observation.output": a_out})
     root = tracer.start_span("answer", start_time=ns(run.t0), attributes=attrs)
     run.trace_id = format(root.get_span_context().trace_id, "032x")
-    # One entry per answer: the stages and model calls ride along as metadata, not as rows of their own.
+    # One trace per answer; its stages and model calls are also summarised as metadata on the root.
     stages: dict[str, dict] = {}
     for sp in run.spans:
         node, _, state = sp["name"].partition(":")
@@ -262,6 +262,35 @@ def _langfuse_send(run: Run, result, error, now) -> None:
     used = [c["model"] for c in calls if c["outcome"] in ("ok", "cached")]
     if used:
         root.set_attribute("langfuse.observation.model.name", used[-1])
+    # Inside the one trace: a step per stage of the graph, in order, each with what it received and what it
+    # produced; each model attempt sits under the step that made it.
+    from opentelemetry import trace as ot
+    rctx = ot.set_span_in_context(root)
+    prev = json.loads(q_in)
+    open_steps = {}
+    for i, (k, v) in enumerate(stages.items(), 1):
+        out = {x: y for x, y in v["detail"].items()} or {"done": True}
+        sp = tracer.start_span(f"{i}. {k}", context=rctx, start_time=ns(v["start"]), attributes={
+            "langfuse.observation.type": "span",
+            "langfuse.observation.input": json.dumps(prev, ensure_ascii=False, default=str)[:8000],
+            "langfuse.observation.output": json.dumps(out, ensure_ascii=False, default=str)[:8000]})
+        open_steps[k] = (sp, v)
+        prev = out
+    gen_parent = {"plan": "search", "classify": "guard"}  # the rewrite call runs inside the search step
+    for g in run.gens:
+        host = open_steps.get(g["stage"]) or open_steps.get(gen_parent.get(g["stage"], ""))
+        gctx = ot.set_span_in_context(host[0]) if host else rctx
+        a = {"langfuse.observation.type": "generation", "gen_ai.request.model": g["model"], "langfuse.observation.model.name": g["model"],
+             "langfuse.observation.input": _clip(g["prompt"], 12000) or "(no prompt)",
+             "langfuse.observation.output": _clip(g["reply"], 4000) or ("(no reply: " + (g["why"] or g["outcome"]) + ")"),
+             "langfuse.observation.level": "WARNING" if g["outcome"] == "fail" else "DEFAULT",
+             "langfuse.observation.metadata.outcome": g["outcome"]}
+        if g["why"] or g["outcome"] == "cached":
+            a["langfuse.observation.status_message"] = g["why"] or "saved reply reused"
+        x = tracer.start_span(f"model · {g['stage']}", context=gctx, start_time=ns(g["start"]), attributes=a)
+        x.end(end_time=ns(max(g["end"], g["start"])))
+    for sp, v in open_steps.values():
+        sp.end(end_time=ns(max(v["end"], v["start"])))
     root.end(end_time=ns(now))
     _LF["sent"] = _LF.get("sent", 0) + 1
 
