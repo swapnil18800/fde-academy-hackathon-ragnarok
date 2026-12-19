@@ -81,7 +81,9 @@ def _try_chain(prompt, path, trace, stage, max_tokens, deadline):
     from openai import OpenAI
 
     models = chain()
-    if stage in ("plan", "insight", "classify"):  # the small rewrite call goes to the small models first, to save the large model's quota
+    if stage == "localise":  # writing an Indian language well needs the larger Gemini model first
+        models = sorted(models, key=lambda m: 0 if ("gemini" in m[1] and "lite" not in m[1]) else 1)
+    elif stage in ("plan", "insight", "classify"):  # the small rewrite call goes to the small models first, to save the large model's quota
         models = sorted(models, key=lambda m: 0 if ("lite" in m[1] or "20b" in m[1]) else 1 if "27b" in m[1] else 2)
     for base_url, model, key_env in models:
         key = os.environ.get(key_env, "")

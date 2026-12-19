@@ -50,7 +50,7 @@ Reply with JSON only: {{"english": "the message in English", "language": "the la
 MESSAGE: {q}"""
 
 IN_LANGUAGE = """Rewrite this answer from LaneSure's claims assistant in {lang}, in the everyday tone of the person's
-message, using the script they used. Keep every number, amount, date, claim and policy id, clause id and file name exactly
+message, in {lang} script only (no Latin letters except ids, amounts and the word LaneSure), with correct spelling. Keep every number, amount, date, claim and policy id, clause id and file name exactly
 as written. Do not add or drop any fact.
 Reply with JSON only: {{"answer": "..."}}
 
@@ -62,13 +62,16 @@ def to_english(q: str, lang: str | None, trace: dict) -> str | None:
     """Web app only: a question in another language, or one the person marked as such, is read in English first,
     so every path below (claims, counts, amounts, documents) understands it. POST /ask never calls this."""
     name = LANGS.get(lang or "")
-    hint = f"The person said they are writing in {name}. " if name and lang != "en" else ""
+    hint = (f"The person chose {name} in the app, but someone else may be speaking: name the language the message is "
+            f"really in. " if name and lang != "en" else "")
     out = llm.ask_json(TO_ENGLISH.format(q=q, hint=hint), trace=trace, stage="classify", max_tokens=300, budget_s=8)
     en = str((out or {}).get("english") or "").strip()
     if not en:
         return None
     trace["translated"] = en
-    trace["reply_lang"] = name if name and lang not in ("en", "auto") else str(out.get("language") or "the person's language")
+    said = str(out.get("language") or "").strip()
+    # The language the message is actually in wins over the one chosen in the browser (a shared screen keeps the last choice).
+    trace["reply_lang"] = said if said and said.lower() not in ("unknown", "mixed") else (name if name and lang not in ("en", "auto") else "the person's language")
     return en
 
 
@@ -77,7 +80,7 @@ def in_language(r: dict, original: str, trace: dict) -> dict:
     lang = trace.get("reply_lang")
     if not lang or lang.lower() == "english" or not r.get("answer"):
         return r
-    out = llm.ask_json(IN_LANGUAGE.format(lang=lang, q=original, a=r["answer"]), trace=trace, stage="classify",
+    out = llm.ask_json(IN_LANGUAGE.format(lang=lang, q=original, a=r["answer"]), trace=trace, stage="localise",
                        max_tokens=900, budget_s=10)
     a = str((out or {}).get("answer") or "").strip()
     if a:
@@ -91,8 +94,8 @@ def classify(q: str, trace: dict) -> str | None:
     if len(q.split()) > 8 or re.search(r"\d", q):
         return None
     name = LANGS.get(progress.lang() or "") if progress.web() else None
-    extra = (f"\nThe person chose {name} as their language: the message is in {name}, possibly typed in Latin letters; "
-             f"write any reply in {name}, in {name} script.") if name and name != "English" else ""
+    extra = (f"\nThe person chose {name} in the app; reply in the language the message is actually in "
+             f"(most likely {name}), in that language's own script.") if name and name != "English" else ""
     out = llm.ask_json(CLASSIFY.format(q=q) + extra, trace=trace, stage="classify", max_tokens=300, budget_s=6)
     if out is None:
         return INTRO if SMALL_TALK.match(q) else None

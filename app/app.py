@@ -65,9 +65,6 @@ def ask(req: Ask):
         return {"answer": "Something went wrong while answering. Please try again.", "value": None, "sources": [], "refused": False}
 
 
-WHISPER_LANGS = {"en", "hi", "mr", "kn", "ta", "te", "ml", "bn", "gu", "pa"}
-
-
 async def transcribe(request: Request):
     """Speech to text for voice mode (scenario D9), called by /api/transcribe after sign-in: Groq's Whisper on the
     free plan. The audio is not stored."""
@@ -82,10 +79,10 @@ async def transcribe(request: Request):
     try:
         from openai import OpenAI
         client = OpenAI(base_url="https://api.groq.com/openai/v1", api_key=key, timeout=30, max_retries=1)
-        # The language chosen at sign-in, when Whisper knows it; Odia, Hinglish and "auto" are left to detection.
-        lang = request.query_params.get("lang", "")
-        hint = {"language": lang} if lang in WHISPER_LANGS else {}
-        out = client.audio.transcriptions.create(model=os.environ.get("STT_MODEL", "whisper-large-v3-turbo"),
+        # Whisper detects the spoken language itself: forcing the chosen one turned Kannada speech into Tamil script
+        # when the browser still had Tamil selected from an earlier person. The choice is only a hint further on.
+        hint = {}
+        out = client.audio.transcriptions.create(model=os.environ.get("STT_MODEL", "whisper-large-v3"),
                                                  file=(f"question.{ext}", audio, kind), temperature=0, **hint)
         return {"text": (out.text or "").strip()}
     except Exception as e:  # noqa: BLE001
