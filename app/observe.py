@@ -1,0 +1,298 @@
+"""What happened in each answer, for people watching the service: log lines, latency metrics and a Langfuse trace.
+
+- Logs: one line per stage and per model attempt, and a summary line per answer, to stdout (`docker logs -f`)
+  and to a ring buffer the staff Monitoring view streams live.
+- Metrics: answer and model-call latency, in memory for the Monitoring view and as Prometheus text at /metrics.
+- Langfuse: one trace per answer with a span per stage and a generation per model attempt, failed ones included.
+  Sent from a background thread, so an answer never waits on it. Off when the keys are not set.
+
+Nothing here changes an answer. A failure in observation is swallowed and logged."""
+from __future__ import annotations
+
+import base64
+import collections
+import contextvars
+import json
+import logging
+import os
+import threading
+import time
+import urllib.request
+import uuid
+from datetime import datetime, timezone
+
+log = logging.getLogger("clausewise")
+_RUN = contextvars.ContextVar("observe_run", default=None)
+_CHANNEL = contextvars.ContextVar("observe_channel", default="api")
+
+LINES: collections.deque = collections.deque(maxlen=1500)  # (seq, text, level) for the live log view
+_SEQ = [0]
+ANSWERS: collections.deque = collections.deque(maxlen=2000)  # (t, path, channel, ms, refused, not_found)
+MODELS: collections.deque = collections.deque(maxlen=4000)   # (t, model, stage, outcome, ms)
+_LOCK = threading.Lock()
+
+
+def _iso(t: float) -> str:
+    return datetime.fromtimestamp(t, timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+
+
+def _line(text: str, level: str = "info") -> None:
+    stamp = datetime.now().strftime("%H:%M:%S.%f")[:-3]
+    full = f"{stamp} {text}"
+    with _LOCK:
+        _SEQ[0] += 1
+        LINES.append((_SEQ[0], full, level))
+    (log.warning if level == "warn" else log.error if level == "error" else log.info)(full)
+
+
+def lines_after(seq: int) -> list:
+    return [x for x in list(LINES) if x[0] > seq]
+
+
+def set_channel(name: str) -> None:
+    _CHANNEL.set(name)
+
+
+# ---------------- one answer ----------------
+
+class Run:
+    def __init__(self, question: str, user: dict, conversation_id):
+        self.id = uuid.uuid4().hex[:12]
+        self.trace_id = str(uuid.uuid4())
+        self.t0 = time.time()
+        self.last = self.t0
+        self.question, self.user, self.conv = question, user, conversation_id
+        self.channel = _CHANNEL.get()
+        self.spans: list[dict] = []
+        self.gens: list[dict] = []
+
+    def tag(self) -> str:
+        return f"{self.id} {self.channel:3} {self.user.get('id', '?')}/{self.user.get('role', '?')[:9]:9}"
+
+
+def begin(question: str, user: dict, conversation_id) -> Run:
+    run = Run(question, user, conversation_id)
+    _RUN.set(run)
+    _line(f"{run.tag()} ASK    \"{(question or '')[:140]}\"")
+    return run
+
+
+def current() -> Run | None:
+    return _RUN.get()
+
+
+def trace_url(run: Run) -> str | None:
+    pid = _LF.get("project_id")
+    return f"{_LF['base']}/project/{pid}/traces/{run.trace_id}" if pid and _LF.get("base") else None
+
+
+def event(node: str, state: str, detail: dict) -> None:
+    """A stage reported through app.progress.emit."""
+    run = _RUN.get()
+    if run is None or node in ("model", "result", "start"):
+        return
+    now = time.time()
+    keep = {k: v for k, v in detail.items() if k not in ("t",)}
+    run.spans.append({"name": f"{node}:{state}" if state not in ("done",) else node, "start": run.last, "end": now, "detail": keep})
+    run.last = now
+    bits = " ".join(f"{k}={_short(v)}" for k, v in keep.items() if v not in (None, [], ""))
+    _line(f"{run.tag()} {node:6} {state:5} {bits}".rstrip())
+
+
+def _short(v) -> str:
+    if isinstance(v, list):
+        return "[" + ", ".join(str(x) for x in v[:4]) + (f", +{len(v) - 4}" if len(v) > 4 else "") + "]"
+    s = str(v)
+    return s if len(s) < 90 else s[:87] + "..."
+
+
+def generation(stage: str, model: str, prompt: str, reply, start: float, outcome: str, why: str | None = None) -> None:
+    """One model attempt: outcome is ok, cached or fail."""
+    now = time.time()
+    ms = round((now - start) * 1000)
+    MODELS.append((now, model, stage, outcome, ms))
+    run = _RUN.get()
+    if run is not None:
+        run.gens.append({"stage": stage, "model": model, "prompt": prompt, "reply": reply, "start": start, "end": now,
+                         "outcome": outcome, "why": why})
+        run.last = now
+    level = "warn" if outcome == "fail" else "info"
+    who = run.tag() if run else "-"
+    _line(f"{who} model  {stage:7} {model.split('/')[-1]} {outcome.upper()}{' (' + why + ')' if why else ''} {ms} ms", level)
+
+
+def end(run: Run, result: dict | None, error: str | None = None) -> None:
+    now = time.time()
+    ms = round((now - run.t0) * 1000)
+    t = (result or {}).get("trace") or {}
+    path = t.get("path") or ("error" if error else "?")
+    refused = bool((result or {}).get("refused"))
+    value = (result or {}).get("value")
+    ANSWERS.append((now, path, run.channel, ms, refused, value == "not_found"))
+    fails = sum(1 for g in run.gens if g["outcome"] == "fail")
+    level = "error" if error else "warn" if ms > 45000 or (fails and not refused and value in (None, "not_found")) else "info"
+    _line(f"{run.tag()} DONE   path={path} {ms / 1000:.1f}s refused={refused} value={_short(value)} "
+          f"sources={len((result or {}).get('sources') or [])} model_calls={len(run.gens)} failed={fails}"
+          + (f" ERROR {error}" if error else ""), level)
+    if _LF.get("on"):
+        try:
+            _langfuse_send(run, result, error, now)
+        except Exception as e:  # noqa: BLE001
+            _LF["errors"] = _LF.get("errors", 0) + 1
+            _line(f"langfuse: could not record the trace ({type(e).__name__}: {str(e)[:80]})", "warn")
+    _RUN.set(None)
+
+
+# ---------------- metrics ----------------
+
+def _pct(xs, p):
+    if not xs:
+        return None
+    xs = sorted(xs)
+    return xs[min(len(xs) - 1, int(round(p / 100 * (len(xs) - 1))))]
+
+
+def summary(window_s: float = 3600) -> dict:
+    since = time.time() - window_s
+    ans = [a for a in list(ANSWERS) if a[0] >= since]
+    mods = [m for m in list(MODELS) if m[0] >= since]
+    by_path = {}
+    for a in ans:
+        by_path.setdefault(a[1], []).append(a)
+    by_model = {}
+    for m in mods:
+        by_model.setdefault(m[1], []).append(m)
+    return {
+        "window_s": window_s,
+        "answers": len(ans),
+        "p50_ms": _pct([a[3] for a in ans], 50), "p95_ms": _pct([a[3] for a in ans], 95),
+        "declined": sum(a[4] for a in ans), "not_found": sum(a[5] for a in ans),
+        "by_path": [{"path": k, "n": len(v), "p50_ms": _pct([a[3] for a in v], 50), "p95_ms": _pct([a[3] for a in v], 95)}
+                    for k, v in sorted(by_path.items(), key=lambda kv: -len(kv[1]))],
+        "by_model": [{"model": k, "calls": len(v), "ok": sum(1 for m in v if m[3] == "ok"), "cached": sum(1 for m in v if m[3] == "cached"),
+                      "failed": sum(1 for m in v if m[3] == "fail"), "p50_ms": _pct([m[4] for m in v if m[3] == "ok"], 50),
+                      "p95_ms": _pct([m[4] for m in v if m[3] == "ok"], 95)}
+                     for k, v in sorted(by_model.items(), key=lambda kv: -len(kv[1]))],
+        "langfuse": {"on": bool(_LF.get("on")), "project_url": (f"{_LF['base']}/project/{_LF['project_id']}" if _LF.get("project_id") else None),
+                     "sent": _LF.get("sent", 0), "errors": _LF.get("errors", 0)},
+    }
+
+
+_BUCKETS = (0.1, 0.25, 0.5, 1, 2.5, 5, 10, 20, 30, 45, 60, 90)
+
+
+def prometheus_text() -> str:
+    """Prometheus exposition format, built from the same in-memory samples (no extra dependency)."""
+    out = ["# HELP clausewise_answer_seconds Time to answer one question.", "# TYPE clausewise_answer_seconds histogram"]
+
+    def hist(name, groups, label_names):
+        lines = []
+        for labels, values in groups.items():
+            lab = ",".join(f'{n}="{v}"' for n, v in zip(label_names, labels))
+            for b in _BUCKETS:
+                lines.append(f'{name}_bucket{{{lab},le="{b}"}} {sum(1 for x in values if x <= b)}')
+            lines.append(f'{name}_bucket{{{lab},le="+Inf"}} {len(values)}')
+            lines.append(f"{name}_sum{{{lab}}} {sum(values):.3f}")
+            lines.append(f"{name}_count{{{lab}}} {len(values)}")
+        return lines
+    groups = {}
+    for a in list(ANSWERS):
+        groups.setdefault((a[1], a[2]), []).append(a[3] / 1000)
+    out += hist("clausewise_answer_seconds", groups, ("path", "channel"))
+    out += ["# HELP clausewise_model_call_seconds One model attempt, by outcome.", "# TYPE clausewise_model_call_seconds histogram"]
+    groups = {}
+    for m in list(MODELS):
+        groups.setdefault((m[1], m[2], m[3]), []).append(m[4] / 1000)
+    out += hist("clausewise_model_call_seconds", groups, ("model", "stage", "outcome"))
+    out += ["# HELP clausewise_langfuse_batches_total Answers traced to Langfuse.", "# TYPE clausewise_langfuse_batches_total counter",
+            f'clausewise_langfuse_batches_total{{result="sent"}} {_LF.get("sent", 0)}',
+            f'clausewise_langfuse_batches_total{{result="error"}} {_LF.get("errors", 0)}']
+    return "\n".join(out) + "\n"
+
+
+# ---------------- Langfuse ----------------
+
+_LF: dict = {}
+
+
+def _clip(x, n=12000):
+    if x is None:
+        return None
+    s = x if isinstance(x, str) else json.dumps(x, ensure_ascii=False)
+    return s if len(s) <= n else s[:n] + f"... [{len(s) - n} more characters]"
+
+
+def _langfuse_send(run: Run, result, error, now) -> None:
+    """One answer as OpenTelemetry spans, in Langfuse's attribute names: a root span for the trace, a span per
+    stage and a generation per model attempt. The SDK's batch processor exports them on its own thread."""
+    from opentelemetry import trace as ot
+    tracer = _LF["tracer"]
+    r = result or {}
+    t = r.get("trace") or {}
+    ns = lambda x: int(x * 1e9)  # noqa: E731
+    attrs = {"langfuse.trace.name": f"answer · {t.get('path') or 'error'}", "langfuse.user.id": run.user.get("id") or "",
+             "langfuse.trace.input": json.dumps({"question": run.question, "role": run.user.get("role")}, ensure_ascii=False),
+             "langfuse.trace.output": json.dumps({k: r.get(k) for k in ("answer", "value", "sources", "refused")} if result else {"error": error}, ensure_ascii=False),
+             "langfuse.trace.tags": [run.channel, t.get("path") or "error", run.user.get("role") or "?"] + (["declined"] if r.get("refused") else [])}
+    if run.conv:
+        attrs["langfuse.session.id"] = run.conv
+    for k in ("plan", "retrieved", "linked", "picked", "translated", "fallback", "why"):
+        if t.get(k):
+            attrs[f"langfuse.trace.metadata.{k}"] = _clip(t.get(k), 4000)
+    root = tracer.start_span("answer", start_time=ns(run.t0), attributes=attrs)
+    run.trace_id = format(root.get_span_context().trace_id, "032x")
+    ctx = ot.set_span_in_context(root)
+    for sp in run.spans:
+        meta = {f"langfuse.observation.metadata.{k}": _clip(v, 2000) for k, v in sp["detail"].items() if v not in (None, "", [])}
+        x = tracer.start_span(sp["name"], context=ctx, start_time=ns(sp["start"]), attributes={"langfuse.observation.type": "span", **meta})
+        x.end(end_time=ns(max(sp["end"], sp["start"])))
+    for g in run.gens:
+        a = {"langfuse.observation.type": "generation", "gen_ai.request.model": g["model"], "langfuse.observation.model.name": g["model"],
+             "langfuse.observation.input": _clip(g["prompt"]) or "", "langfuse.observation.output": _clip(g["reply"], 4000) or "",
+             "langfuse.observation.level": "WARNING" if g["outcome"] == "fail" else "DEFAULT",
+             "langfuse.observation.metadata.outcome": g["outcome"]}
+        if g["why"] or g["outcome"] == "cached":
+            a["langfuse.observation.status_message"] = g["why"] or "saved reply reused"
+        x = tracer.start_span(g["stage"], context=ctx, start_time=ns(g["start"]), attributes=a)
+        x.end(end_time=ns(max(g["end"], g["start"])))
+    root.end(end_time=ns(now))
+    _LF["sent"] = _LF.get("sent", 0) + 1
+
+
+def _project_lookup():
+    auth = base64.b64encode(f"{_LF['pk']}:{_LF['sk']}".encode()).decode()
+    try:
+        req = urllib.request.Request(_LF["base"] + "/api/public/projects", headers={"Authorization": "Basic " + auth})
+        _LF["project_id"] = (json.load(urllib.request.urlopen(req, timeout=15)).get("data") or [{}])[0].get("id")
+    except Exception as e:  # noqa: BLE001
+        _line(f"langfuse: project lookup failed ({type(e).__name__})", "warn")
+
+
+def start() -> None:
+    """Called once at start-up: logging format, and the Langfuse sender if keys are set."""
+    if not log.handlers:
+        h = logging.StreamHandler()
+        h.setFormatter(logging.Formatter("%(message)s"))
+        log.addHandler(h)
+        log.setLevel(logging.INFO)
+        log.propagate = False
+    pk, sk = os.environ.get("LANGFUSE_PUBLIC_KEY", "").strip('"'), os.environ.get("LANGFUSE_SECRET_KEY", "").strip('"')
+    base = (os.environ.get("LANGFUSE_BASE_URL") or os.environ.get("LANGFUSE_HOST") or "").strip('"').rstrip("/")
+    if pk and sk and base and not os.environ.get("LLM_MOCK") and not _LF.get("on"):
+        try:
+            from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExporter
+            from opentelemetry.sdk.resources import Resource
+            from opentelemetry.sdk.trace import TracerProvider
+            from opentelemetry.sdk.trace.export import BatchSpanProcessor
+        except ImportError:
+            _line("langfuse: tracing off (opentelemetry-sdk not installed)", "warn")
+            return
+        auth = base64.b64encode(f"{pk}:{sk}".encode()).decode()
+        provider = TracerProvider(resource=Resource.create({"service.name": "clausewise"}))
+        provider.add_span_processor(BatchSpanProcessor(OTLPSpanExporter(endpoint=base + "/api/public/otel/v1/traces",
+                                                                        headers={"Authorization": "Basic " + auth}, timeout=20)))
+        _LF.update(on=True, pk=pk, sk=sk, base=base, provider=provider, tracer=provider.get_tracer("clausewise"))
+        threading.Thread(target=_project_lookup, daemon=True, name="langfuse-project").start()
+        _line(f"langfuse: tracing on, OpenTelemetry to {base}")
+    else:
+        _line("langfuse: tracing off (no keys)" if not (pk and sk) else "langfuse: tracing off")

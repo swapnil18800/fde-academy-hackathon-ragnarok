@@ -9,11 +9,18 @@ import time
 
 _SINK = contextvars.ContextVar("progress_sink", default=None)
 _FRESH = contextvars.ContextVar("progress_fresh", default=False)
+_HISTORY = contextvars.ContextVar("progress_history", default=None)
 
 
-def listen(sink, fresh: bool = False) -> None:
+def listen(sink, fresh: bool = False, history: list | None = None) -> None:
     _SINK.set(sink)
     _FRESH.set(bool(fresh))
+    _HISTORY.set(history or None)
+
+
+def history() -> list | None:
+    """Earlier turns of this web conversation, for the composer. POST /ask never sets it."""
+    return _HISTORY.get()
 
 
 def fresh() -> bool:
@@ -21,6 +28,11 @@ def fresh() -> bool:
 
 
 def emit(node: str, state: str, **detail) -> None:
+    try:
+        from app import observe
+        observe.event(node, state, detail)
+    except Exception:  # noqa: BLE001
+        pass
     sink = _SINK.get()
     if sink is not None:
         try:

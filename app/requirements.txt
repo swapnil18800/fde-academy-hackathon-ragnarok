@@ -6,3 +6,5 @@ openai
 numpy
 fastembed
 cryptography
+opentelemetry-sdk
+opentelemetry-exporter-otlp-proto-http

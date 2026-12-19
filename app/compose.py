@@ -47,8 +47,17 @@ def _doc_line(n: int, c: dict) -> str:
 def prompt_for(question: str, role: str, facts: dict, ctx: dict) -> tuple[str, list[dict]]:
     docs = ctx["claim_file"] + ctx["in_force"] + ctx["linked"] + ctx["not_in_force"]
     lines = [_doc_line(i + 1, c) for i, c in enumerate(docs)]
+    facts = dict(facts)
+    lang, earlier = facts.pop("reply_in", None), facts.pop("earlier_in_this_conversation", None)
+    extra = ""
+    if earlier:  # web conversations only; POST /ask never sends history
+        extra += ("\n\nEARLIER IN THIS CONVERSATION (context for follow-ups only; the documents still decide):\n"
+                  + "\n".join(f"- Q: {e['question']}\n  A: {e['answer']}" for e in earlier))
+    if lang:
+        extra += ("\n\nREPLY LANGUAGE: write \"answer\" in the same language, script and tone as the QUESTION (Hinglish for Hinglish, "
+                  "Hindi for Hindi, Marathi for Marathi). Keep \"value\", amounts, percentages and clause ids exactly as in English.")
     body = (RULES.format(today=long_date(config.TODAY), role=role.replace("_", " "))
-            + "\n\nQUESTION: " + question
+            + "\n\nQUESTION: " + question + extra
             + "\n\nFACTS (from the claims database, already filtered for this user):\n" + json.dumps(facts, ensure_ascii=False, default=str)
             + "\n\nDOCUMENTS:\n" + "\n\n".join(lines))
     return body, docs

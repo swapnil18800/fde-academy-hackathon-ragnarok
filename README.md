@@ -1,8 +1,8 @@
-# [Project name]: a claims desk assistant for LaneSure
+# Clausewise: a claims desk assistant for LaneSure
 
 **Built at FDE Academy Hackathon RAGnarök** · FDE Academy Founding Summit, Goa · 18 to 19 December 2026 · Hiring partner: Algoleap
 
-> **Status, 06:45 IST:** live, 103 of 110 checked points on the live URL, 27 of 29 on our unseen-style questions ([SCORECARD.md](SCORECARD.md)). Lines in square brackets are still to be filled in.
+> **Status, 08:00 IST:** live, 103 of 110 checked points on the live URL, 27 of 29 on our unseen-style questions ([SCORECARD.md](SCORECARD.md)). Every answer is traced to Langfuse and shown live in the Monitoring view.
 
 Answers LaneSure's customers and claims staff from the policy documents and the claims database, names the clause that decides every answer, works out payable amounts from the wording, and declines what it must.
 
@@ -92,6 +92,36 @@ Our own evals, with the reasons for every lost point: `bash eval/run.sh http://1
 
 **Proposed, not built:** an upload page that saves the file under `DATA_DIR/documents`, runs the three ingestion commands as a background job, and swaps the new index in when `verify` passes. Until it passes, the service keeps answering from the previous index.
 
+## Observability: what happened on every answer
+
+| Where | What you see |
+|---|---|
+| **Web app, each answer** | "How it was answered": the live process graph (guard, plan, access, route, search, model, checks) with timings, every model attempt and why one failed, the passages found and picked, a short reasoning note, and a link to the answer's trace in Langfuse (staff). If no answer could be given, the reason is shown on the answer. |
+| **Web app, Monitoring (staff)** | Answers and median and 95th-percentile time in the last hour, by path and by model; failed and saved-reply model calls; the service log streamed live, with filter and pause. |
+| **Langfuse** | One trace per answer, sent with OpenTelemetry: each stage as a span, each model call as a generation with its prompt, reply, latency and outcome, tagged by channel, path and role, grouped by conversation. |
+| **`/metrics`** | Prometheus histograms `clausewise_answer_seconds{path,channel}` and `clausewise_model_call_seconds{model,stage,outcome}`, ready for a Prometheus or Grafana Cloud scraper. |
+| **Server** | `docker logs -f ragnarok` prints the same lines as the Monitoring view: `ASK`, one line per stage, one per model call, and `DONE` with path, time, value, sources and failures. |
+
+## When a model is not available
+
+- **Model chain.** Each call tries the next model when one is rate-limited or slow: three Groq models, then five free OpenRouter models. A model that fails is skipped for a short while, and every answer has a time budget so it stays under 60 seconds.
+- **Saved replies.** The same question over the same passages reuses the saved reply, so a repeat costs no model call. The web app's **Cache** switch turns this off to show a live run.
+- **Without any model.** Payables, counts, statuses, timelines and refusals never need a model. For a documents question with no model left, the assistant quotes the passage that most likely answers it, word for word with its source, and says why.
+- **Other languages.** A question in Hindi, Marathi or Hinglish is answered in the same language and tone. A count or status question is first restated in English so code can answer it from the database. Any OpenAI-compatible model can be added to `LLM_CHAIN` with no code change, for example Gemini with a free Google AI Studio key: `https://generativelanguage.googleapis.com/v1beta/openai/|gemini-2.5-flash|GEMINI_API_KEY`.
+
+## Security and privacy
+
+- Role and ownership are applied before a search runs and before any text reaches a model; restricted documents say who may open them and why.
+- The claims database is opened read-only. Instructions inside documents or records are treated as data.
+- Keys live in `app/.env` locally and in AWS SSM Parameter Store (SecureString) on the server, never in git.
+- Audio is transcribed and dropped, never stored. The SIU file is decrypted in memory for managers only.
+
+## Known gaps
+
+- D2, F1, F2 on the scorecard. F1 is the pipeline's: the Metro City definition it needs (Manual 1.14) is not among the linked passages. D2 and F2 are model decisions that a larger model gets right ([EVALUATION.md](EVALUATION.md)).
+- Free model quotas run out during heavy use; answers then take up to about 30 seconds on the fallback models.
+- Conversation memory for follow-up questions lives in the web app's server memory, for the last four turns, and is lost on restart. `POST /ask` does not use it, so scored answers do not depend on earlier questions.
+
 ## Results
 
 | Test | Result |
@@ -105,7 +135,8 @@ The details are in [EVALUATION.md](EVALUATION.md), the product brief in [PRD.md]
 ## Built with
 
 - **Models, free tiers only:** Groq (`openai/gpt-oss-20b`, `openai/gpt-oss-120b`, `qwen/qwen3.8-27b`, and `whisper-large-v3-turbo` for speech) and OpenRouter free models as fallbacks. For reading scans and photos during ingestion: Qwen 2.5-VL 72B; for the recording: a Gemini 2.5 Flash model.
-- **Libraries:** FastAPI, uvicorn, pypdf (with `cryptography` for the protected file), rank-bm25, fastembed (`BAAI/bge-small-en-v1.5`), numpy, openpyxl, the OpenAI client.
+- **Observability:** Langfuse Cloud (OpenTelemetry), Prometheus text format.
+- **Libraries:** FastAPI, uvicorn, opentelemetry-sdk, pypdf (with `cryptography` for the protected file), rank-bm25, fastembed (`BAAI/bge-small-en-v1.5`), numpy, openpyxl, the OpenAI client.
 - **Cloud:** AWS EC2 (t3.small, Mumbai) running Docker behind Caddy; GitHub Actions deploys over OIDC and SSM after the tests and the retrieval eval pass. Supabase held a shared copy of the index during the build only; the service does not use it.
 - **AI coding tools:** Claude Code.
 

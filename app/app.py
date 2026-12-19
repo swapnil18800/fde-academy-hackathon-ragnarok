@@ -1,4 +1,4 @@
-"""LaneSure claims assistant: POST /ask, as in kit/hackathon/API.md, plus a small web page with voice.
+"""Clausewise, a claims desk assistant for LaneSure: POST /ask as in kit/hackathon/API.md, plus a web app with voice.
 
 Run (from the repository folder):
        pip install -r app/requirements.txt
@@ -15,12 +15,12 @@ import sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 
 from fastapi import FastAPI, Request  # noqa: E402
-from fastapi.responses import FileResponse, JSONResponse  # noqa: E402
+from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse  # noqa: E402
 from pydantic import BaseModel  # noqa: E402
 
-from app import config, pipeline  # noqa: E402  (config reads app/.env first)
+from app import config, observe, pipeline  # noqa: E402  (config reads app/.env first)
 
-app = FastAPI(title="LaneSure claims assistant")
+app = FastAPI(title="Clausewise: claims desk assistant for LaneSure")
 
 
 def _include_web_api():
@@ -45,12 +45,20 @@ class Ask(BaseModel):
 
 @app.on_event("startup")
 def _warm():
+    observe.start()
     pipeline.warm()
+
+
+@app.get("/metrics", response_class=PlainTextResponse)
+def metrics():
+    """Answer and model-call latency in Prometheus format, for a Prometheus or Grafana Cloud scraper."""
+    return observe.prometheus_text()
 
 
 @app.post("/ask")
 def ask(req: Ask):
     try:
+        observe.set_channel("api")
         return pipeline.answer(req.question, req.user.model_dump(), req.conversation_id, req.debug)
     except Exception as e:  # noqa: BLE001  the contract holds even when something breaks
         print(f"ask failed: {type(e).__name__}: {e}")

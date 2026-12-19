@@ -15,7 +15,7 @@ import re
 import threading
 import time
 
-from app import config, progress
+from app import config, observe, progress
 
 _LOCK = threading.Lock()
 _SKIP_UNTIL: dict[str, float] = {}
@@ -56,6 +56,7 @@ def ask_json(prompt: str, trace: dict | None = None, stage: str = "compose", max
             if trace is not None:
                 trace.setdefault("models", []).append({"stage": stage, "model": saved.get("model"), "ms": 0, "cached": True})
             progress.emit("model", "cached", stage=stage, model=saved.get("model"))
+            observe.generation(stage, saved.get("model") or "?", prompt, saved["reply"], time.time(), "cached")
             return saved["reply"]
         except (ValueError, KeyError):
             pass
@@ -118,6 +119,7 @@ def _try_chain(prompt, path, trace, stage, max_tokens, deadline):
             if trace is not None:
                 trace.setdefault("models", []).append({"stage": stage, "model": model, "ms": ms})
             progress.emit("model", "ok", stage=stage, model=model, ms=ms)
+            observe.generation(stage, model, prompt, reply, t0, "ok")
             with _LOCK:
                 config.CACHE_DIR.mkdir(parents=True, exist_ok=True)
                 path.write_text(json.dumps({"model": model, "reply": reply}, ensure_ascii=False), encoding="utf-8")
@@ -132,6 +134,7 @@ def _try_chain(prompt, path, trace, stage, max_tokens, deadline):
             _SKIP_UNTIL[model] = time.time() + (3600 if per_day else min(secs + 1, 120) if limited else 10)
             if trace is not None:
                 trace.setdefault("models", []).append({"stage": stage, "model": model, "error": type(e).__name__ + (" 429" if limited else "")})
-            progress.emit("model", "fail", stage=stage, model=model, ms=round((time.time() - t0) * 1000),
-                          why="rate limit" if limited else "timed out" if "imeout" in type(e).__name__ else "no usable reply")
+            why = "rate limit" if limited else "timed out" if "imeout" in type(e).__name__ else "no usable reply"
+            progress.emit("model", "fail", stage=stage, model=model, ms=round((time.time() - t0) * 1000), why=why)
+            observe.generation(stage, model, prompt, None, t0, "fail", f"{why}: {type(e).__name__} {str(e)[:160]}")
     return None

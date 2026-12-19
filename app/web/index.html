@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>LaneSure Claims Desk</title>
+<title>Clausewise · LaneSure claims desk</title>
 <style>
 :root{
   --bg:#f5f6f8;--panel:#fff;--ink:#101828;--ink2:#344054;--muted:#667085;--line:#e4e7ec;--line2:#f0f2f5;
@@ -229,6 +229,39 @@ iframe.pdf{width:100%;height:calc(100vh - 260px);min-height:480px;border:1px sol
 .passlists{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px}
 .passlists .src{margin:0 6px 6px 0}
 @media(max-width:1100px){.chat.with-viewer{grid-template-columns:minmax(0,1fr) minmax(380px,50%)}}
+
+.brand-sub{display:block;font-size:11px;font-weight:500;color:var(--muted);letter-spacing:0}
+.why{margin:4px 0 6px;font-size:12.5px;color:var(--warn);background:var(--warn-soft);border-radius:8px;padding:7px 10px}
+.why b{margin-right:6px}.why.soft{color:var(--muted);background:var(--line2)}
+.reasoning{background:var(--brand-soft);border-radius:8px;padding:8px 11px;margin-bottom:10px;font-size:13px;color:var(--ink2)}
+.reasoning b{display:block;font-size:11.5px;color:var(--brand);text-transform:uppercase;letter-spacing:.05em;margin-bottom:2px}
+.fu-label{display:inline-flex;align-items:center;gap:5px;font-size:12px;color:var(--muted);font-weight:600;margin-right:2px}
+a.lf{display:inline-flex;gap:6px;align-items:center;margin-top:10px;font-size:12.5px;font-weight:600;color:var(--brand);text-decoration:none}
+.logs-card{margin-top:2px}.logbox{height:420px;overflow:auto;background:#0b1020;color:#cbd5e1;font:12px/1.55 var(--mono);padding:10px 12px;border-radius:0 0 12px 12px}
+.ll{white-space:pre-wrap;overflow-wrap:anywhere}.ll.warn{color:#fbbf24}.ll.error{color:#f87171}.ll.done{color:#86efac}.ll.askl{color:#93c5fd;margin-top:6px}
+
+/* v4 */
+aside.side{min-height:0;overflow:hidden}
+.sconv-head{display:flex;align-items:center;justify-content:space-between;font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);padding:16px 10px 6px}
+.sconv-head .ghost{padding:3px}
+.sconvs{flex:1;min-height:0;overflow:auto;padding:0 2px}
+.sconvs .conv{padding:6px 10px}
+.chat,.chat.with-viewer{height:100vh;grid-template-columns:minmax(0,1fr)}
+.chat.with-viewer{grid-template-columns:minmax(0,1fr) 6px var(--vw,52%)}
+.chat.with-viewer.wide-viewer{grid-template-columns:minmax(0,1fr) 6px 78%}
+.chat .viewer{grid-column:3;grid-row:1}.chat .vresize{grid-column:2;grid-row:1}.chat .thread-wrap{grid-column:1;grid-row:1;min-height:0}
+.vresize{display:none;cursor:col-resize;background:var(--line2);border-left:1px solid var(--line)}
+.chat.with-viewer .vresize{display:block}.vresize:hover,.resizing .vresize{background:#c7d7fe}
+.resizing{user-select:none;cursor:col-resize}.resizing iframe{pointer-events:none}
+.thread-wrap{height:100vh;overflow:hidden}
+.thread{min-height:0}
+.composer{flex:none}
+.vtools{display:flex;gap:6px}.vtools a.btn{text-decoration:none}
+iframe.pdf{height:calc(100vh - 200px);min-height:520px}
+.followups{display:flex;flex-direction:column;align-items:flex-start;gap:2px;margin-top:10px;padding-top:8px;border-top:1px solid var(--line2)}
+.fu{border:0;background:none;color:var(--ink2);padding:3px 0;font-size:13px;text-align:left;display:inline-flex;gap:7px;align-items:center;border-radius:0;border-bottom:1px dotted var(--muted)}
+.fu svg{color:var(--muted)}
+.fu:hover{color:var(--brand);border-bottom-color:var(--brand);background:none}
 </style>
 </head>
 <body>
@@ -236,7 +269,7 @@ iframe.pdf{width:100%;height:calc(100vh - 260px);min-height:480px;border:1px sol
 <!-- ============ sign-in ============ -->
 <section id="login" class="hidden">
   <div class="login-card">
-    <div class="brand"><div class="logo">L</div>LaneSure Claims Desk</div>
+    <div class="brand"><div class="logo">C</div><span>Clausewise <small class="brand-sub">LaneSure claims desk</small></span></div>
     <h1>Sign in</h1>
     <p class="lead">Choose an account. Your role comes from LaneSure's records and decides what you can see and ask.</p>
     <div class="persona-cols">
@@ -257,8 +290,10 @@ iframe.pdf{width:100%;height:calc(100vh - 260px);min-height:480px;border:1px sol
 <!-- ============ app ============ -->
 <div id="shell" class="hidden">
   <aside class="side">
-    <div class="brand"><div class="logo">L</div>LaneSure Claims Desk</div>
+    <div class="brand"><div class="logo">C</div><span>Clausewise <small class="brand-sub">LaneSure claims desk</small></span></div>
     <nav class="nav" id="nav"></nav>
+    <div class="sconv-head"><span>Conversations</span><button class="ghost" id="snew" title="New conversation">${ICON.plus}</button></div>
+    <div class="sconvs" id="clist"></div>
     <div class="me">
       <div class="avatar" id="me-av"></div>
       <div><b id="me-name"></b><small id="me-sub"></small></div>
@@ -293,6 +328,11 @@ const ICON = {
   chev: '<svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:14px;height:14px"><path d="m6 9 6 6 6-6"/></svg>',
   flow: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:15px;height:15px"><circle cx="5" cy="12" r="2.5"/><circle cx="19" cy="6" r="2.5"/><circle cx="19" cy="18" r="2.5"/><path d="M7.5 12h4l5-5.5M11.5 12l5 5.5"/></svg>',
   db: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:13px;height:13px"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg>',
+  pulse: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg>',
+  spark: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:13px;height:13px"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6"/></svg>',
+  arrow: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:13px;height:13px"><path d="M5 12h14M13 6l6 6-6 6"/></svg>',
+  expand: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>',
+  ext: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6M15 3h6v6M10 14 21 3"/></svg>',
   lock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:13px;height:13px"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>',
 };
 const S = { token: sessionStorage.getItem("ls_token"), user: JSON.parse(sessionStorage.getItem("ls_user") || "null"), view: "chat",
@@ -344,16 +384,20 @@ function boot() {
   $("#me-sub").innerHTML = `${esc(u.id)} · <span class="role-tag ${u.role}">${esc(roleName(u.role))}</span>`;
   const items = [["chat", "Assistant", ICON.chat], ["claims", u.role === "customer" ? "My claims" : "Claims", ICON.claims],
     ["docs", u.role === "customer" ? "My documents" : "Documents", ICON.docs]];
-  if (isStaff()) items.push(["evals", "Evaluation", ICON.evals]);
+  if (isStaff()) items.push(["monitor", "Monitoring", ICON.pulse], ["evals", "Evaluation", ICON.evals]);
   items.push(["about", "How it works", ICON.about]);
   $("#nav").innerHTML = `<div class="sec">Workspace</div>` + items.map(([k, l, i]) => `<a href="#" data-v="${k}">${i}${esc(l)}</a>`).join("");
   document.querySelectorAll("#nav a").forEach((a) => a.onclick = (e) => { e.preventDefault(); go(a.dataset.v); });
+  $("#snew").innerHTML = ICON.plus;
+  $("#snew").onclick = () => { newConv(); if (S.view !== "chat") go("chat"); else { renderConvs(); renderThread(); closeViewer(); $("#q")?.focus(); } };
+  renderConvs();
   go("chat");
 }
 function go(v, arg) {
   S.view = v; closeDrawer();
   document.querySelectorAll("#nav a").forEach((a) => a.classList.toggle("active", a.dataset.v === v));
-  ({ chat: viewChat, claims: viewClaims, docs: viewDocs, evals: viewEvals, about: viewAbout }[v])(arg);
+  if (S.logAbort && v !== "monitor") { S.logAbort.abort(); S.logAbort = null; }
+  ({ chat: viewChat, claims: viewClaims, docs: viewDocs, monitor: viewMonitor, evals: viewEvals, about: viewAbout }[v])(arg);
 }
 function topbar(title, sub, right = "") {
   return `<div class="topbar"><div><h2>${esc(title)}</h2><div class="sub">${sub}</div></div><div class="right">${right}</div></div>`;
@@ -373,9 +417,8 @@ function saveMsg(m) {
   c.msgs.push(m); if (m.q && c.title === "New conversation") c.title = m.q.slice(0, 60); c.at = Date.now(); saveConvs(all);
 }
 async function viewChat() {
-  $("#view").innerHTML = topbar("Assistant", `Signed in as ${esc(S.user.name)} · ${esc(roleName(S.user.role))}`) + `
-  <div class="chat" id="chat">
-    <div class="convs"><button class="btn" id="newc">${ICON.plus} New conversation</button><div id="clist"></div></div>
+  $("#view").innerHTML = `
+  <div class="chat" id="chat" style="${localStorage.getItem("ls_vw") ? "--vw:" + localStorage.getItem("ls_vw") : ""}">
     <div class="thread-wrap">
       <div class="thread" id="thread"></div>
       <div class="composer">
@@ -385,29 +428,36 @@ async function viewChat() {
           <button class="btn primary send" id="send">${ICON.send} Ask</button>
         </div>
         <div class="compose-foot">
-          <label class="switch"><input type="checkbox" id="voiceout" ${localStorage.getItem("ls_voiceout") === "0" ? "" : "checked"}> Read answers aloud</label>
-          <label class="switch" title="Ask the models again instead of reusing a saved reply, to show the live path"><input type="checkbox" id="fresh"> Live run, skip saved replies</label>
+          <label class="switch" title="Read each answer aloud"><input type="checkbox" id="voiceout" ${localStorage.getItem("ls_voiceout") === "0" ? "" : "checked"}> Voice</label>
+          <label class="switch" title="On: reuse a saved model reply when the same question meets the same passages. Off: ask the models again, to show the live path"><input type="checkbox" id="cache" ${localStorage.getItem("ls_cache") === "0" ? "" : "checked"}> Cache</label>
           <span id="vstate"></span>
-          <button class="ghost hidden" id="stopspeak">${ICON.stop} Stop speaking</button>
-          <span style="margin-left:auto">Voice works in Hinglish too. Audio is not stored.</span>
+          <button class="ghost hidden" id="stopspeak">${ICON.stop} Stop</button>
         </div>
       </div>
     </div>
-    <aside class="viewer" id="viewer"></aside>
+    <aside class="viewer" id="viewer"></aside><div class="vresize" id="vresize" title="Drag to resize"></div>
   </div>`;
   if (!S.conv || !loadConvs().find((c) => c.id === S.conv)) { const last = loadConvs()[0]; if (last) S.conv = last.id; else newConv(); }
-  $("#newc").onclick = () => { newConv(); renderConvs(); renderThread(); closeViewer(); $("#q").focus(); };
   $("#send").onclick = () => ask();
   $("#q").onkeydown = (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); ask(); } };
   $("#q").oninput = (e) => { e.target.style.height = "auto"; e.target.style.height = Math.min(160, e.target.scrollHeight) + "px"; };
   $("#mic").onclick = toggleMic;
   $("#voiceout").onchange = (e) => localStorage.setItem("ls_voiceout", e.target.checked ? "1" : "0");
+  $("#cache").onchange = (e) => localStorage.setItem("ls_cache", e.target.checked ? "1" : "0");
+  const rz = $("#vresize");
+  rz.onmousedown = (e) => {
+    e.preventDefault(); const chat = $("#chat"); const right = chat.getBoundingClientRect().right; document.body.classList.add("resizing");
+    const move = (ev) => { const w = Math.max(360, Math.min(right - ev.clientX, chat.clientWidth - 360)); chat.style.setProperty("--vw", w + "px"); };
+    const up = () => { document.removeEventListener("mousemove", move); document.removeEventListener("mouseup", up); document.body.classList.remove("resizing"); localStorage.setItem("ls_vw", chat.style.getPropertyValue("--vw")); };
+    document.addEventListener("mousemove", move); document.addEventListener("mouseup", up);
+  };
   $("#stopspeak").onclick = () => speechSynthesis.cancel();
   renderConvs(); renderThread();
 }
 function renderConvs() {
+  if (!$("#clist") || !S.user) return;
   $("#clist").innerHTML = loadConvs().map((c) => `<button class="conv ${c.id === S.conv ? "active" : ""}" data-id="${c.id}">${esc(c.title)}<small>${new Date(c.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })} · ${plural(c.msgs.filter((m) => m.q).length, "question")}</small></button>`).join("");
-  document.querySelectorAll(".conv").forEach((b) => b.onclick = () => { S.conv = b.dataset.id; renderConvs(); renderThread(); closeViewer(); });
+  document.querySelectorAll(".conv").forEach((b) => b.onclick = () => { S.conv = b.dataset.id; if (S.view !== "chat") { go("chat"); return; } renderConvs(); renderThread(); closeViewer(); });
 }
 async function renderThread() {
   const c = curConv(), t = $("#thread");
@@ -559,7 +609,8 @@ function finishCard(card, a, ms, events, question, collapsed) {
   const cited = new Set(sources);
   const also = isStaff() ? [...new Set([...(t.retrieved || []), ...(t.linked || [])])].filter((x) => !cited.has(x)) : [];
   const fu = a.followups || [];
-  card.innerHTML = `<div class="ans">${fmtAnswer(a.answer)}</div>
+  const why = t.why && (a.value === "not_found" || t.fallback) ? `<div class="why"><b>${t.fallback ? "Fallback used" : "Why there is no answer"}</b> ${esc(t.why)}${t.translated ? ` · understood as "${esc(t.translated)}"` : ""}</div>` : t.translated ? `<div class="why soft">Understood as "${esc(t.translated)}"</div>` : "";
+  card.innerHTML = `<div class="ans">${fmtAnswer(a.answer)}</div>${why}
     <div class="actions">
       <button class="ghost act-copy" title="Copy the answer">${ICON.copy} Copy</button>
       <button class="ghost act-edit" title="Edit the question and ask again">${ICON.edit} Edit</button>
@@ -570,14 +621,14 @@ function finishCard(card, a, ms, events, question, collapsed) {
     </div>
     <div class="fold hidden" data-f="src">${sources.length ? `<div class="srcs">${sources.map(srcButton).join("")}</div>` : `<p class="muted">No document decides this answer.</p>`}
       ${also.length ? `<div class="also"><small>Also read, not cited (${also.length})</small><div class="srcs">${also.slice(0, 16).map(srcButton).join("")}</div></div>` : ""}</div>
-    <div class="fold ${collapsed ? "hidden" : ""}" data-f="proc">${graphHtml(run, false)}${logHtml(run)}</div>
-    ${fu.length ? `<div class="followups">${fu.map((f) => `<button class="fu">${esc(f)}</button>`).join("")}</div>` : ""}`;
+    <div class="fold ${collapsed ? "hidden" : ""}" data-f="proc"><div class="reasoning ${a.reasoning ? "" : "hidden"}"><b>Reasoning</b><span>${esc(a.reasoning || "")}</span></div>${graphHtml(run, false)}${logHtml(run)}${t.langfuse_url ? `<a class="lf" href="${esc(t.langfuse_url)}" target="_blank" rel="noopener">${ICON.flow} Open this trace in Langfuse</a>` : ""}</div>
+    ${fu.length ? `<div class="followups">${fu.map((f) => `<button class="fu">${ICON.arrow} ${esc(f)}</button>`).join("")}</div>` : ""}`;
   card.querySelectorAll(".tgl").forEach((b) => b.onclick = () => { card.querySelector(`.fold[data-f="${b.dataset.f}"]`).classList.toggle("hidden"); b.classList.toggle("on"); });
   card.querySelectorAll(".src[data-file]").forEach((b) => b.onclick = () => openDoc(b.dataset.file, b.dataset.cite));
   card.querySelector(".act-copy").onclick = () => { navigator.clipboard?.writeText(a.answer || ""); toast("Answer copied"); };
   card.querySelector(".act-edit").onclick = () => { const q = $("#q"); q.value = question || ""; q.focus(); q.dispatchEvent(new Event("input")); };
   card.querySelector(".act-say").onclick = () => say(a, true);
-  card.querySelectorAll(".fu").forEach((b) => b.onclick = () => askText(b.textContent));
+  card.querySelectorAll(".fu").forEach((b) => b.onclick = () => askText(b.textContent.trim()));
 }
 function srcButton(s) {
   if (s.startsWith("database")) return `<span class="src db">${ICON.db}${esc(s.replace("database: ", "Claims database: "))}</span>`;
@@ -591,11 +642,11 @@ async function ask(spoken) {
   t.querySelectorAll(".followups").forEach((x) => x.remove());
   addQ(q, spoken); saveMsg({ q, spoken: !!spoken }); renderConvs();
   const card = addCard(); const run = newRun(); const events = [];
-  const fresh = !!$("#fresh")?.checked;
+  const fresh = $("#cache") ? !$("#cache").checked : false;
   liveCard(card, run); t.scrollTop = t.scrollHeight;
   const tick = setInterval(() => liveCard(card, run), 120);
   const t0 = performance.now();
-  let result = null;
+  let result = null, shown = false, resMs = 0;
   try {
     const r = await fetch("/api/ask/stream", { method: "POST", headers: { Authorization: "Bearer " + S.token, "Content-Type": "application/json" },
       body: JSON.stringify({ question: q, conversation_id: S.conv, fresh }) });
@@ -609,8 +660,16 @@ async function ask(spoken) {
       while ((k = buf.indexOf("\n\n")) >= 0) {
         const chunk = buf.slice(0, k); buf = buf.slice(k + 2);
         const line = chunk.split("\n").find((l) => l.startsWith("data: ")); if (!line) continue;
-        const ev = JSON.parse(line.slice(6)); events.push(ev); applyEvent(run, ev);
-        if (ev.node === "result") result = ev.result || { answer: "Something went wrong: " + (ev.why || "error"), sources: [], refused: false };
+        const ev = JSON.parse(line.slice(6));
+        if (ev.node === "insight") { if (result) { result.reasoning = ev.reasoning; if (ev.followups?.length) result.followups = ev.followups; applyInsight(card, ev); } continue; }
+        if (ev.node === "end") continue;
+        events.push(ev); applyEvent(run, ev);
+        if (ev.node === "result") {
+          result = ev.result || { answer: "Something went wrong: " + (ev.why || "error"), sources: [], refused: false };
+          clearInterval(tick); resMs = Math.round(performance.now() - t0); finishCard(card, result, resMs, events, q, true);
+          t.scrollTop = t.scrollHeight; if ($("#voiceout")?.checked) say(result);
+          shown = true;
+        }
       }
     }
   } catch (e) {
@@ -620,10 +679,18 @@ async function ask(spoken) {
   clearInterval(tick);
   const ms = Math.round(performance.now() - t0);
   if (!result) result = { answer: "No answer came back. Please try again.", sources: [], refused: false };
-  finishCard(card, result, ms, events, q, true);
-  saveMsg({ a: result, ms, events: events.filter((e) => e.node !== "result") });
-  t.scrollTop = t.scrollHeight;
-  if ($("#voiceout")?.checked) say(result);
+  if (!shown) { finishCard(card, result, ms, events, q, true); t.scrollTop = t.scrollHeight; if ($("#voiceout")?.checked) say(result); }
+  saveMsg({ a: result, ms: resMs || ms, events: events.filter((e) => e.node !== "result") });
+}
+function applyInsight(card, ev) {
+  const box = card.querySelector(".reasoning");
+  if (box && ev.reasoning) { box.querySelector("span").textContent = ev.reasoning; box.classList.remove("hidden"); }
+  const fu = (ev.followups || []).filter(Boolean);
+  if (!fu.length) return;
+  let wrap = card.querySelector(".followups");
+  if (!wrap) { wrap = document.createElement("div"); wrap.className = "followups"; card.appendChild(wrap); }
+  wrap.innerHTML = fu.map((f) => `<button class="fu">${ICON.arrow} ${esc(f)}</button>`).join("");
+  wrap.querySelectorAll(".fu").forEach((b) => b.onclick = () => askText(b.textContent.trim()));
 }
 // voice out: the answer only
 function say(a, force) {
@@ -708,7 +775,7 @@ async function renderViewer(host, file, cite, inChat) {
   host.innerHTML = `<div class="vhead"><div style="min-width:0"><b class="vtitle">${esc(file)}</b><div class="vbadges">
       <span class="badge ${first.status === "in_force" ? "b-ok" : "b-warn"}">${esc((first.status || "").replace("_", " "))}</span>${first.version ? `<span class="badge">v${esc(first.version)}</span>` : ""}
       ${first.effective_from ? `<span class="badge">from ${esc(String(first.effective_from).slice(0, 10))}</span>` : ""}<span class="badge">${plural(d.chunks.length, "passage")}</span>${d.excluded ? `<span class="badge b-bad">excluded: ${esc(d.excluded)}</span>` : ""}</div></div>
-      <div class="vtools">${inChat ? `<button class="btn icon vclose" title="Close">${ICON.close}</button>` : ""}</div></div>
+      <div class="vtools">${inChat ? `<button class="btn icon vwide" title="Wider">${ICON.expand}</button>` : ""}<a class="btn icon vtab hidden" title="Open the file in a new tab" target="_blank" rel="noopener">${ICON.ext}</a>${inChat ? `<button class="btn icon vclose" title="Close">${ICON.close}</button>` : ""}</div></div>
     ${hit ? `<div class="cited"><small>Cited: ${esc(hit.locator || "")}</small><div>${esc(hit.text.slice(0, 900))}${hit.text.length > 900 ? "…" : ""}</div></div>` : ""}
     <div class="vtabs"><button class="vt ${native ? "on" : ""}" data-t="orig" ${native ? "" : "disabled"}>Original</button><button class="vt ${native ? "" : "on"}" data-t="pass">Passages and metadata</button></div>
     <div class="vbody" data-t="orig" ${native ? "" : 'hidden'}><div class="empty">Opening the original…</div></div>
@@ -720,6 +787,7 @@ async function renderViewer(host, file, cite, inChat) {
       ${c.min_role && c.min_role !== "customer" ? `<span class="badge b-warn">${ICON.lock} ${esc(c.min_role.replace("_", " "))}</span>` : ""}${c.reader ? `<span class="badge">read by ${esc(c.reader)}</span>` : ""}</div>
       <pre>${esc(c.text)}</pre></div>`).join("")}</div>`;
   host.querySelector(".vclose")?.addEventListener("click", closeViewer);
+  host.querySelector(".vwide")?.addEventListener("click", () => { const c = $("#chat"); const wide = c.classList.toggle("wide-viewer"); if (!wide) c.style.removeProperty("--vw"); });
   host.querySelectorAll(".vt").forEach((b) => b.onclick = () => { host.querySelectorAll(".vt").forEach((x) => x.classList.toggle("on", x === b)); host.querySelectorAll(".vbody").forEach((x) => x.hidden = x.dataset.t !== b.dataset.t); if (b.dataset.t === "pass") host.querySelector(".chunk.hl")?.scrollIntoView({ block: "center" }); });
   if (!native) { host.querySelector(".chunk.hl")?.scrollIntoView({ block: "center" }); return; }
   const box = host.querySelector('.vbody[data-t="orig"]');
@@ -733,7 +801,8 @@ async function renderViewer(host, file, cite, inChat) {
     else {
       blobUrl = URL.createObjectURL(await r.blob());
       const page = (hit?.locator || "").match(/page (\d+)/);
-      if (ext === "pdf") box.innerHTML = `<iframe class="pdf" src="${blobUrl}${page ? "#page=" + page[1] : ""}"></iframe>`;
+      const tab = host.querySelector(".vtab"); if (tab) { tab.href = blobUrl; tab.classList.remove("hidden"); }
+      if (ext === "pdf") box.innerHTML = `<iframe class="pdf" src="${blobUrl}#${page ? "page=" + page[1] + "&" : ""}navpanes=0&view=FitH"></iframe>`;
       else if (["png", "jpg", "jpeg"].includes(ext)) box.innerHTML = `<div class="native img"><img src="${blobUrl}" alt="${esc(file)}"></div>`;
       else box.innerHTML = `<div class="native"><audio controls src="${blobUrl}" style="width:100%"></audio><p class="muted">The transcript is under Passages and metadata.</p></div>`;
     }
@@ -849,6 +918,55 @@ function renderDocList() {
 async function showDoc(file, cite) {
   document.querySelectorAll(".ditem").forEach((b) => b.classList.toggle("active", b.dataset.f === file));
   renderViewer($("#dv"), file, cite, false);
+}
+
+// ---------------- monitoring (staff) ----------------
+async function viewMonitor() {
+  $("#view").innerHTML = topbar("Monitoring", "Live: every answer and model call on this server, as it happens") + `<div class="pad">
+    <div class="stats" id="mstats"></div>
+    <div class="grid2"><div class="card"><h4>Latency by path, last hour</h4><table id="mpath"></table></div>
+      <div class="card"><h4>Models, last hour</h4><table id="mmodel"></table></div></div>
+    <div class="card logs-card"><h4 style="display:flex;align-items:center;gap:10px">Live log <span class="badge b-ok" id="lstate">connecting</span>
+      <span style="margin-left:auto;display:flex;gap:6px"><input class="search" id="lfilter" placeholder="Filter, e.g. FAIL or ST-003" style="min-width:220px;padding:4px 9px">
+      <button class="btn" id="lpause">Pause</button><button class="btn" id="lclear">Clear</button></span></h4><div class="logbox" id="logbox"></div></div>
+    <p class="muted" style="font-size:12.5px;margin-top:10px">Also: <span id="mlinks"></span> · Prometheus metrics at <a href="/metrics" target="_blank">/metrics</a> · on the server, <code>docker logs -f ragnarok</code> shows the same lines.</p></div>`;
+  const loadStats = async () => {
+    if (S.view !== "monitor") return;
+    const m = await api("/api/monitor").catch(() => null); if (!m) return;
+    const sec = (x) => x == null ? "—" : (x / 1000).toFixed(1) + " s";
+    const calls = m.by_model.reduce((a, x) => a + x.calls, 0), fails = m.by_model.reduce((a, x) => a + x.failed, 0), cached = m.by_model.reduce((a, x) => a + x.cached, 0);
+    $("#mstats").innerHTML = [[m.answers, "answers in the last hour"], [sec(m.p50_ms), "median answer time"], [sec(m.p95_ms), "95th percentile"],
+      [calls ? Math.round(100 * fails / calls) + "%" : "—", `model calls failed (${fails} of ${calls})`], [calls ? Math.round(100 * cached / calls) + "%" : "—", "served from saved replies"]]
+      .map(([n, l]) => `<div class="card stat"><div class="n">${n}</div><div class="l">${l}</div></div>`).join("");
+    $("#mpath").innerHTML = `<tr><th>Path</th><th class="num">Answers</th><th class="num">Median</th><th class="num">95th</th></tr>` + m.by_path.map((x) => `<tr><td>${esc(x.path)}</td><td class="num">${x.n}</td><td class="num">${sec(x.p50_ms)}</td><td class="num">${sec(x.p95_ms)}</td></tr>`).join("");
+    $("#mmodel").innerHTML = `<tr><th>Model</th><th class="num">OK</th><th class="num">Saved</th><th class="num">Failed</th><th class="num">Median</th></tr>` + m.by_model.map((x) => `<tr><td>${esc(shortModel(x.model))}</td><td class="num">${x.ok}</td><td class="num">${x.cached}</td><td class="num">${x.failed ? `<span class="badge b-bad">${x.failed}</span>` : 0}</td><td class="num">${sec(x.p50_ms)}</td></tr>`).join("");
+    $("#mlinks").innerHTML = m.langfuse.on ? `Langfuse tracing on (${m.langfuse.sent} batches sent${m.langfuse.errors ? `, ${m.langfuse.errors} failed` : ""})${m.langfuse.project_url ? ` · <a href="${esc(m.langfuse.project_url)}" target="_blank" rel="noopener">open the Langfuse project</a>` : ""}` : "Langfuse tracing off";
+    setTimeout(loadStats, 5000);
+  };
+  loadStats();
+  let paused = false; const box = $("#logbox");
+  $("#lpause").onclick = (e) => { paused = !paused; e.target.textContent = paused ? "Resume" : "Pause"; };
+  $("#lclear").onclick = () => box.innerHTML = "";
+  $("#lfilter").oninput = () => { const f = $("#lfilter").value.toLowerCase(); box.querySelectorAll("div").forEach((d) => d.hidden = f && !d.textContent.toLowerCase().includes(f)); };
+  S.logAbort?.abort(); const ctl = new AbortController(); S.logAbort = ctl;
+  try {
+    const r = await fetch("/api/logs/stream", { headers: { Authorization: "Bearer " + S.token }, signal: ctl.signal });
+    $("#lstate").textContent = "live"; const reader = r.body.getReader(), dec = new TextDecoder(); let buf = "";
+    while (true) {
+      const { value, done } = await reader.read(); if (done) break;
+      buf += dec.decode(value, { stream: true }); let k;
+      while ((k = buf.indexOf("\n\n")) >= 0) {
+        const chunk = buf.slice(0, k); buf = buf.slice(k + 2);
+        if (!chunk.startsWith("data: ") || paused) continue;
+        const l = JSON.parse(chunk.slice(6)); const d = document.createElement("div");
+        d.className = "ll " + l.level + (/ DONE /.test(l.text) ? " done" : / ASK /.test(l.text) ? " askl" : ""); d.textContent = l.text;
+        const f = $("#lfilter")?.value.toLowerCase(); if (f && !l.text.toLowerCase().includes(f)) d.hidden = true;
+        const stick = box.scrollTop + box.clientHeight >= box.scrollHeight - 30;
+        box.appendChild(d); while (box.childElementCount > 1200) box.firstChild.remove();
+        if (stick) box.scrollTop = box.scrollHeight;
+      }
+    }
+  } catch (e) { if ($("#lstate")) { $("#lstate").textContent = "stopped"; $("#lstate").className = "badge"; } }
 }
 
 // ---------------- evaluation (staff) ----------------

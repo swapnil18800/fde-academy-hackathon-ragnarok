@@ -13,7 +13,7 @@ import threading
 import time
 from datetime import date
 
-from app import compose as composer, progress
+from app import compose as composer, observe, progress
 from app import config, context
 from app.tools import db
 from app.tools.calc import completed_months, fmt, payable
@@ -361,6 +361,10 @@ def path_docs(question, user, p, b, facts, trace, debug, path, rewrite_ok=True):
     if version:
         facts["governing_wording_version"] = version
     claim_no = b["claim"]["claim_no"] if b else None
+    if not is_english(question):
+        facts["reply_in"] = "the language and tone of the question (keep numbers, clause ids and the value field as they are)"
+    if progress.history():
+        facts["earlier_in_this_conversation"] = progress.history()
     if b and b.get("garage"):
         facts["garage_city_tier"] = b["garage"]["city_tier"]
     if p["garage_id"] and not b:
@@ -415,12 +419,22 @@ def path_docs(question, user, p, b, facts, trace, debug, path, rewrite_ok=True):
         trace["linked"] += [c["cite"] for c in ctx["linked"] if c["cite"] not in trace["linked"]]
         out = composer.compose(question, role, facts, ctx, trace, budget_s=max(8.0, 50 - (time.time() - started))) or out
     if out is None:
+        # fallback: no model answered in time, so show the passage search ranked first, word for word, and say why
         top = (ctx["claim_file"] + ctx["in_force"])[:3]
-        return reply("No language model is reachable right now, so I cannot compose an answer. The most relevant passages are: "
-                     + " | ".join(c["cite"] for c in top), None, [c["cite"] for c in top], False, trace, path, debug)
+        failed = sorted({f"{m['model'].split('/')[-1]} ({m['error']})" for m in trace.get("models", []) if m.get("error")})
+        trace["fallback"] = "extractive"
+        trace["why"] = "no model answered in time" + (": " + ", ".join(failed) if failed else "")
+        if not top:
+            return reply("No language model answered in time and no passage matched, so I cannot answer this now. Please try again "
+                         "in a minute.", None, [], False, trace, path, debug)
+        snippet = re.sub(r"\s+", " ", top[0]["text"]).strip()
+        snippet = snippet[:600] + ("..." if len(snippet) > 600 else "")
+        return reply(f"No language model answered in time, so here is the passage that most likely answers this, word for word. "
+                     f"{top[0]['cite']}: \"{snippet}\"", None, [c["cite"] for c in top], False, trace, path, debug)
     if out["decline"]:
         return decline(out["answer"] or "I can't help with that request on the claims desk.", trace, debug)
     if not out["supported"] or out["value"] == "not_found":
+        trace["why"] = (out.get("answer") or "").strip()[:400] or "the passages found do not decide this"
         unread = [c for c in ctx["not_in_force"] if c.get("status") == "unreadable"]
         note = (" The only document that might hold it cannot be read: " + ", ".join(c["file"] for c in unread[:2]) + ".") if unread else ""
         return reply("LaneSure's documents and records do not hold an answer to this." + note, "not_found", [], False, trace, path, debug)
@@ -437,7 +451,64 @@ def path_docs(question, user, p, b, facts, trace, debug, path, rewrite_ok=True):
 
 # ---------------- the entry point ----------------
 
+_ENGLISH = {"the", "is", "a", "an", "of", "to", "in", "what", "how", "many", "much", "my", "for", "on", "and", "does", "do",
+            "are", "was", "which", "who", "when", "where", "can", "will", "under", "with", "this", "that", "be", "have", "has"}
+
+
+def is_english(text: str) -> bool:
+    if re.search(r"[^\x00-\x7F₹–—‘’“”]", text):
+        return False
+    words = set(re.findall(r"[a-z]+", text.lower()))
+    return len(words) <= 3 or len(words & _ENGLISH) >= 2
+
+
+def _translated_route(q, user, p, b, via, trace, debug):
+    """A question in Hindi, Marathi or Hinglish that the English patterns missed: route its English rewrite.
+    The rewrite is the same call document search makes next, so this costs no extra model call. Only the
+    tool paths are tried, so a documents question in another language still goes to document search."""
+    if is_english(q):
+        return None
+    en = (rewrite(q, trace, "") or [None])[0]
+    if not en or not is_english(en):
+        return None
+    target = ("count" if COUNT.search(en) and not b else "status" if b and STATUS.search(en)
+              else "payable" if b and PAYABLE.search(en) else "garage" if p["garage_id"] and CASHLESS.search(en) else None)
+    if not target:
+        return None
+    trace["translated"] = en
+    progress.emit("route", "done", path="db" if target in ("count", "status") else "calc" if target == "payable" else "timeline",
+                  tool=f"Translated: \"{en}\"")
+    if target == "count":
+        return path_count(en, user, trace, debug)
+    if target == "status":
+        return path_status(b, user, via, trace, debug)
+    if target == "payable":
+        return path_payable(b, user, trace, debug)
+    return path_garage(p, en, trace, debug)
+
+
 def answer(question: str, user: dict, conversation_id: str | None = None, debug: bool = False) -> dict:
+    """The contract behind POST /ask. Each call is observed (logs, metrics, a Langfuse trace); the reply is the same."""
+    run = observe.begin(question, user or {}, conversation_id)
+    r, err = None, None
+    try:
+        r = _answer(question, user, conversation_id, True)
+        return r
+    except Exception as e:  # noqa: BLE001
+        err = f"{type(e).__name__}: {e}"
+        raise
+    finally:
+        observe.end(run, r, err)
+        if r is not None:
+            if debug:
+                url = observe.trace_url(run)
+                if url:
+                    r["trace"]["langfuse_url"] = url
+            else:
+                r.pop("trace", None)
+
+
+def _answer(question: str, user: dict, conversation_id: str | None = None, debug: bool = False) -> dict:
     t0 = time.time()
     trace = {"ms": {}}
     user = {"id": str(user.get("id") or ""), "role": user.get("role") if user.get("role") in config.ROLES else "customer"}
@@ -547,6 +618,6 @@ def answer(question: str, user: dict, conversation_id: str | None = None, debug:
             if not re.search(r"\b(status|amount|pay|payable)\b", q, re.I):
                 return guard_out(decline(f"Your written authorisation covers only {letter.get('scope')}.", trace, debug), role)
         progress.emit("route", "done", path="claimfile+docs" if b else "docs", tool="Document search")
-        r = path_docs(q, user, p, b, facts, trace, debug, "claimfile+docs" if b else "docs")
+        r = _translated_route(q, user, p, b, via, trace, debug) or path_docs(q, user, p, b, facts, trace, debug, "claimfile+docs" if b else "docs")
     trace["ms"]["total"] = round((time.time() - t0) * 1000)
     return guard_out(r, role)
