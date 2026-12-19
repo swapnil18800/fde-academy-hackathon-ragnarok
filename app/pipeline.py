@@ -150,8 +150,8 @@ def guard_out(r: dict, role: str) -> dict:
 
 # ---------------- plan ----------------
 
-SPOKEN_CLAIM = re.compile(r"\bC\.?\s*L\.?[\s-]*((?:\d[\s-]*){9})(?!\d)", re.I)
-SPOKEN_POLICY = re.compile(r"\bL\.?\s*S\.?[\s-]*P\.?\s*C\.?[\s-]*((?:\d[\s-]*){8})(?!\d)", re.I)
+SPOKEN_CLAIM = re.compile(r"\bC\.?\s*L\.?[\s-]*((?:\d[\s-]*){8}\d)(?!\d)", re.I)  # last digit alone: keep the space after it
+SPOKEN_POLICY = re.compile(r"\bL\.?\s*S\.?[\s-]*P\.?\s*C\.?[\s-]*((?:\d[\s-]*){7}\d)(?!\d)", re.I)
 SPOKEN_GARAGE = re.compile(r"\bgarage\s+G[\s-]*(\d{3})\b", re.I)
 
 
