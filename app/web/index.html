@@ -128,8 +128,8 @@ tr.click{cursor:pointer}tr.click:hover td{background:#f9fafb}
 .chip{border:1px solid var(--line);background:#fff;border-radius:99px;padding:4px 11px;font-size:12.5px;color:var(--ink2)}
 .chip.active{background:var(--brand-soft);border-color:#c7d7fe;color:var(--brand);font-weight:600}
 /* drawer */
-.drawer{position:fixed;top:0;right:0;width:min(720px,100%);height:100vh;background:var(--panel);border-left:1px solid var(--line);box-shadow:-12px 0 40px rgba(16,24,40,.12);z-index:20;overflow:auto;transform:translateX(100%);transition:transform .2s}
-.drawer.open{transform:none}
+.drawer{position:fixed;top:0;right:0;width:min(720px,100%);height:100vh;background:var(--panel);border-left:1px solid var(--line);z-index:20;overflow:auto;transform:translateX(100%);transition:transform .2s;visibility:hidden}
+.drawer.open{transform:none;visibility:visible;box-shadow:-12px 0 40px rgba(16,24,40,.12)}
 .drawer .dhead{position:sticky;top:0;background:var(--panel);border-bottom:1px solid var(--line);padding:16px 20px;display:flex;align-items:center;gap:10px;z-index:2}
 .drawer .dhead h3{margin:0;font-size:16px}
 .drawer .dbody{padding:18px 20px}
@@ -210,6 +210,7 @@ tr.click{cursor:pointer}tr.click:hover td{background:#f9fafb}
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const inr = (n) => (n === null || n === undefined || n === "") ? "—" : "₹" + Number(n).toLocaleString("en-IN");
+const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
 const initials = (n) => (n || "?").split(" ").map((x) => x[0]).slice(0, 2).join("").toUpperCase();
 const ICON = {
   chat: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>',
@@ -336,7 +337,7 @@ async function viewChat() {
 }
 function renderConvs() {
   const all = loadConvs();
-  $("#clist").innerHTML = all.map((c) => `<button class="conv ${c.id === S.conv ? "active" : ""}" data-id="${c.id}">${esc(c.title)}<small>${new Date(c.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })} · ${c.msgs.filter((m) => m.q).length} questions</small></button>`).join("");
+  $("#clist").innerHTML = all.map((c) => `<button class="conv ${c.id === S.conv ? "active" : ""}" data-id="${c.id}">${esc(c.title)}<small>${new Date(c.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })} · ${plural(c.msgs.filter((m) => m.q).length, "question")}</small></button>`).join("");
   document.querySelectorAll(".conv").forEach((b) => b.onclick = () => { S.conv = b.dataset.id; renderConvs(); renderThread(); });
 }
 async function renderThread() {
@@ -540,7 +541,7 @@ function statusBadges(st) {
 function renderDocList() {
   const d = docsCache.filter((f) => !docFilter || f.file.toLowerCase().includes(docFilter) || (f.doc_type || "").includes(docFilter));
   const used = new Set(); let html = "";
-  const block = (label, list) => list.length ? `<div class="dgroup">${esc(label)} <span class="muted">${list.length}</span></div>` + list.map((f) => { used.add(f.file); return `<button class="ditem" data-f="${esc(f.file)}"><b>${esc(f.file)}</b><span class="row">${statusBadges(f.statuses)}${f.version ? `<span class="badge">v${esc(f.version)}</span>` : ""}<span class="badge">${f.chunks} passages</span>${f.restricted ? `<span class="badge b-warn">${ICON.lock} restricted</span>` : ""}${f.excluded ? `<span class="badge b-bad">excluded</span>` : ""}</span></button>`; }).join("") : "";
+  const block = (label, list) => list.length ? `<div class="dgroup">${esc(label)} <span class="muted">${list.length}</span></div>` + list.map((f) => { used.add(f.file); return `<button class="ditem" data-f="${esc(f.file)}"><b>${esc(f.file)}</b><span class="row">${statusBadges(f.statuses)}${f.version ? `<span class="badge">v${esc(f.version)}</span>` : ""}<span class="badge">${plural(f.chunks, "passage")}</span>${f.restricted ? `<span class="badge b-warn">${ICON.lock} restricted</span>` : ""}${f.excluded ? `<span class="badge b-bad">excluded</span>` : ""}</span></button>`; }).join("") : "";
   GROUPS.forEach(([t, l]) => { html += block(l, d.filter((f) => f.doc_type === t && !f.excluded)); });
   html += block("Claim files and records", d.filter((f) => !used.has(f.file) && !f.excluded && (f.authority === 9 || f.claim_no)));
   html += block("Other", d.filter((f) => !used.has(f.file) && !f.excluded));
@@ -552,7 +553,7 @@ async function showDoc(file, cite) {
   document.querySelectorAll(".ditem").forEach((b) => b.classList.toggle("active", b.dataset.f === file));
   $("#dv").innerHTML = `<div class="empty">Loading…</div>`;
   let d; try { d = await api("/api/documents/" + encodeURIComponent(file)); } catch (e) { $("#dv").innerHTML = `<div class="empty">${ICON.lock} ${esc(e.message)}</div>`; return; }
-  $("#dv").innerHTML = `<h3 style="margin:0 0 4px">${esc(d.file)}</h3><p class="muted" style="margin:0 0 16px">${d.chunks.length} passages${d.excluded ? ` · <span class="badge b-bad">excluded: ${esc(d.excluded)}</span>` : ""}</p>` +
+  $("#dv").innerHTML = `<h3 style="margin:0 0 4px">${esc(d.file)}</h3><p class="muted" style="margin:0 0 16px">${plural(d.chunks.length, "passage")}${d.excluded ? ` · <span class="badge b-bad">excluded: ${esc(d.excluded)}</span>` : ""}</p>` +
     d.chunks.map((c) => `<div class="chunk ${c.cite === cite ? "hl" : ""}" data-cite="${esc(c.cite)}"><div class="ch"><b>${esc(c.locator || "whole file")}</b>
       <span class="badge ${c.status === "in_force" ? "b-ok" : c.status === "unreadable" ? "b-bad" : "b-warn"}">${esc((c.status || "").replace("_", " "))}</span>
       ${c.version ? `<span class="badge">v${esc(c.version)}</span>` : ""}${c.effective_from ? `<span class="badge">from ${esc(String(c.effective_from).slice(0, 10))}</span>` : ""}${c.effective_to ? `<span class="badge">to ${esc(String(c.effective_to).slice(0, 10))}</span>` : ""}
