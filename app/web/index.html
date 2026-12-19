@@ -265,6 +265,7 @@ iframe.pdf{height:calc(100vh - 200px);min-height:520px}
 .fu svg{color:var(--muted)}
 .fu:hover{color:var(--brand);border-bottom-color:var(--brand);background:none}
 
+.lang-sel{background:transparent;color:inherit;border:1px solid var(--line, #3334);border-radius:6px;font:inherit;font-size:12px;padding:2px 4px}
 /* minimal sign-in */
 #login{position:relative;overflow:hidden;background:var(--bg)}
 .aurora{position:absolute;inset:0;pointer-events:none;filter:blur(70px);opacity:.55}
@@ -383,6 +384,7 @@ aside.side .brand{position:relative}
     <div class="pick">
       <label><span>Customer</span><select id="sel-cust"><option value="">Choose a customer</option></select></label>
       <label><span>Staff</span><select id="sel-staff"><option value="">Choose a staff member</option></select></label>
+      <label><span>Language</span><select id="sel-lang" onchange="localStorage.setItem('ls_lang', this.value)"><option value="auto">Any language</option><option value="en">English</option><option value="hinglish">Hinglish</option><option value="hi">हिन्दी Hindi</option><option value="mr">मराठी Marathi</option><option value="kn">ಕನ್ನಡ Kannada</option><option value="ta">தமிழ் Tamil</option><option value="te">తెలుగు Telugu</option><option value="ml">മലയാളം Malayalam</option><option value="bn">বাংলা Bengali</option><option value="gu">ગુજરાતી Gujarati</option><option value="pa">ਪੰਜਾਬੀ Punjabi</option><option value="or">ଓଡ଼ିଆ Odia</option></select></label>
     </div>
     <span id="login-err" class="err"></span>
   </div>
@@ -567,6 +569,7 @@ async function viewChat() {
         <div class="compose-foot">
           <label class="switch" title="Read each answer aloud"><input type="checkbox" id="voiceout" ${localStorage.getItem("ls_voiceout") === "0" ? "" : "checked"}> Voice</label>
           <label class="switch" title="On: reuse a saved model reply when the same question meets the same passages. Off: ask the models again, to show the live path"><input type="checkbox" id="cache" ${localStorage.getItem("ls_cache") === "0" ? "" : "checked"}> Cache</label>
+          <label class="switch" title="The language you ask in: helps speech recognition and answers in that language"><select id="lang" class="lang-sel" onchange="localStorage.setItem('ls_lang', this.value)"><option value="auto">Any language</option><option value="en">English</option><option value="hinglish">Hinglish</option><option value="hi">हिन्दी Hindi</option><option value="mr">मराठी Marathi</option><option value="kn">ಕನ್ನಡ Kannada</option><option value="ta">தமிழ் Tamil</option><option value="te">తెలుగు Telugu</option><option value="ml">മലയാളം Malayalam</option><option value="bn">বাংলা Bengali</option><option value="gu">ગુજરાતી Gujarati</option><option value="pa">ਪੰਜਾਬੀ Punjabi</option><option value="or">ଓଡ଼ିଆ Odia</option></select></label>
           <span id="vstate"></span>
           <button class="ghost hidden" id="stopspeak">${ICON.stop} Stop</button>
         </div>
@@ -836,7 +839,7 @@ async function ask(spoken) {
   let result = null, shown = false, resMs = 0;
   try {
     const r = await fetch("/api/ask/stream", { method: "POST", headers: { Authorization: "Bearer " + S.token, "Content-Type": "application/json" },
-      body: JSON.stringify({ question: q, conversation_id: S.conv, fresh }) });
+      body: JSON.stringify({ question: q, conversation_id: S.conv, fresh, lang: localStorage.getItem("ls_lang") || "auto" }) });
     if (r.status === 401) { logout(); return; }
     if (!r.ok || !r.body) throw new Error("stream unavailable");
     const reader = r.body.getReader(), dec = new TextDecoder(); let buf = "";
@@ -931,7 +934,7 @@ async function toggleMic() {
     $("#mic").classList.remove("rec"); $("#vstate").innerHTML = `<span class="typing"><i></i><i></i><i></i></span> Transcribing`;
     try {
       const blob = new Blob(parts, { type: rec.mimeType || "audio/webm" });
-      const r = await api("/api/transcribe", { method: "POST", body: blob, headers: { "Content-Type": blob.type } });
+      const r = await api("/api/transcribe?lang=" + encodeURIComponent(localStorage.getItem("ls_lang") || "auto"), { method: "POST", body: blob, headers: { "Content-Type": blob.type } });
       $("#vstate").textContent = "";
       if (!r.text) { toast("No speech heard. Try again."); return; }
       askText(r.text, true);
@@ -1266,5 +1269,6 @@ function viewAbout() {
 if ("speechSynthesis" in window) speechSynthesis.getVoices();
 if (S.token && S.user) api("/api/me").then(boot).catch(showLogin); else showLogin();
 </script>
+<script>new MutationObserver(()=>{const v=localStorage.getItem("ls_lang")||"auto";document.querySelectorAll("#sel-lang,#lang").forEach(e=>{if(!e.dataset.init){e.value=v;e.dataset.init=1}})}).observe(document.documentElement,{childList:true,subtree:true});</script>
 </body>
 </html>

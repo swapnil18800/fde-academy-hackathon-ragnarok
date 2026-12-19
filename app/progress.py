@@ -11,9 +11,11 @@ _SINK = contextvars.ContextVar("progress_sink", default=None)
 _FRESH = contextvars.ContextVar("progress_fresh", default=False)
 _HISTORY = contextvars.ContextVar("progress_history", default=None)
 _WEB = contextvars.ContextVar("progress_web", default=False)
+_LANG = contextvars.ContextVar("progress_lang", default=None)
 
 
-def listen(sink, fresh: bool = False, history: list | None = None) -> None:
+def listen(sink, fresh: bool = False, history: list | None = None, lang: str | None = None) -> None:
+    _LANG.set(lang or None)
     _SINK.set(sink)
     _FRESH.set(bool(fresh))
     _HISTORY.set(history or None)
@@ -23,6 +25,11 @@ def listen(sink, fresh: bool = False, history: list | None = None) -> None:
 def web() -> bool:
     """True inside the web app, where answers also carry the model's reasoning and next questions."""
     return _WEB.get()
+
+
+def lang() -> str | None:
+    """The language the person chose at sign-in (web app only): a code such as kn, or auto."""
+    return _LANG.get()
 
 
 def history() -> list | None:

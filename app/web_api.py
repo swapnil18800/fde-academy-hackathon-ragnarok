@@ -130,6 +130,7 @@ class WebAsk(BaseModel):
     question: str
     conversation_id: str | None = None
     fresh: bool = False  # skip saved model replies, to show the live path
+    lang: str | None = None  # the language chosen at sign-in: en, auto, hi, kn, ta, or, ...
 
 
 HISTORY: dict[str, collections.deque] = {}  # conversation id -> last turns, web app only, in memory
@@ -159,7 +160,7 @@ def _for_role(r: dict, user: dict) -> dict:
 @router.post("/ask")
 def web_ask(req: WebAsk, user: dict = Depends(current_user)):
     observe.set_channel("web")
-    progress.listen(None, req.fresh, _history(req.conversation_id))
+    progress.listen(None, req.fresh, _history(req.conversation_id), req.lang)
     r = pipeline.answer(req.question, {"id": user["id"], "role": user["role"]}, req.conversation_id, debug=True)
     _remember(req.conversation_id, req.question, r)
     return _for_role(r, user)
@@ -180,7 +181,7 @@ async def web_ask_stream(req: WebAsk, user: dict = Depends(current_user)):
     def work():
         observe.set_channel("web")
         earlier = _history(req.conversation_id)
-        progress.listen(sink, req.fresh, earlier)
+        progress.listen(sink, req.fresh, earlier, req.lang)
         put = lambda ev: loop.call_soon_threadsafe(q.put_nowait, ev)  # noqa: E731
         try:
             r = pipeline.answer(req.question, {"id": user["id"], "role": user["role"]}, req.conversation_id, debug=True)
