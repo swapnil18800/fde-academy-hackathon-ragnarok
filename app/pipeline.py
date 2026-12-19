@@ -345,6 +345,7 @@ def rewrite(question: str, trace: dict, file_text: str = "") -> list[str] | None
 
 
 def path_docs(question, user, p, b, facts, trace, debug, path, rewrite_ok=True):
+    started = time.time()
     role = user["role"]
     rb = rulebook()
     version = None
@@ -405,13 +406,14 @@ def path_docs(question, user, p, b, facts, trace, debug, path, rewrite_ok=True):
     progress.emit("search", "done", queries=(rw or [])[:4] + queries[:1], found=trace["retrieved"][:10],
                   linked=trace["linked"][:8], not_in_force=[c["cite"] for c in ctx["not_in_force"]][:5])
     out = composer.compose(question, role, facts, ctx, trace)
-    if out and not out["supported"] and out["search"]:
+    spent = time.time() - started
+    if out and not out["supported"] and out["search"] and spent < 25:  # a second search only when it fits in 60 s
         trace["retry"] = out["search"]
         progress.emit("search", "retry", queries=out["search"][:3])
         ctx = gather(out["search"] + [question])
         trace["retrieved"] += [c["cite"] for c in ctx["claim_file"] + ctx["in_force"] if c["cite"] not in trace["retrieved"]]
         trace["linked"] += [c["cite"] for c in ctx["linked"] if c["cite"] not in trace["linked"]]
-        out = composer.compose(question, role, facts, ctx, trace) or out
+        out = composer.compose(question, role, facts, ctx, trace, budget_s=max(8.0, 50 - (time.time() - started))) or out
     if out is None:
         top = (ctx["claim_file"] + ctx["in_force"])[:3]
         return reply("No language model is reachable right now, so I cannot compose an answer. The most relevant passages are: "

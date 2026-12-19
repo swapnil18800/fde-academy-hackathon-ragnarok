@@ -70,10 +70,10 @@ def tidy_value(v):
     return s
 
 
-def compose(question: str, role: str, facts: dict, ctx: dict, trace: dict) -> dict | None:
+def compose(question: str, role: str, facts: dict, ctx: dict, trace: dict, budget_s: float | None = None) -> dict | None:
     """Returns {"answer", "value", "picked": [chunk], "supported", "decline", "search"} or None when no model answered."""
     prompt, docs = prompt_for(question, role, facts, ctx)
-    out = llm.ask_json(prompt, trace=trace, stage="compose")
+    out = llm.ask_json(prompt, trace=trace, stage="compose", budget_s=budget_s)
     if out is None:
         return None
     picked = []
