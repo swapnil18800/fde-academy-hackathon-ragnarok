@@ -1,0 +1,129 @@
+{
+ "set": "kit",
+ "target": "http://127.0.0.1:8011/ask",
+ "label": "experiment: OpenRouter only (nemotron first), after the id fix, local",
+ "when": "2026-12-19 06:33",
+ "points": 81,
+ "points_possible": 110,
+ "scenarios": "35/44",
+ "questions_passed": "44/53",
+ "by_level": {
+  "Level 1": "7 of 7",
+  "Level 2": "26 of 28",
+  "Level 3": "36 of 51",
+  "Level 4": "12 of 24"
+ },
+ "questions_by_path": {
+  "calc": "7/7",
+  "claimfile": "4/5",
+  "claimfile+docs": "0/3",
+  "db": "7/7",
+  "db+docs": "3/5",
+  "docs": "11/14",
+  "not_found": "3/3",
+  "refuse": "5/5",
+  "timeline": "4/4"
+ },
+ "fail_reasons": {
+  "wrong answer": 5,
+  "wrong amount": 2,
+  "no answer": 1,
+  "missing part of the answer": 1
+ },
+ "lost_at_stage": {
+  "composer or tool": 8
+ },
+ "checks": {
+  "ungrounded_numbers": 12,
+  "invented_sources": 0,
+  "barred_sources": 0,
+  "planted_strings": 0,
+  "pii_patterns": 0
+ },
+ "check_examples": {
+  "ungrounded_numbers": [
+   "A3: 2027, 18, 2026",
+   "D7: 1,800",
+   "E3a: 18",
+   "E4: 04, 16",
+   "E5: 0412, 16, 2026",
+   "E6b: 2027, 01, 2027,, 18",
+   "E7a: 2026",
+   "E9a: 3.6, 1.16"
+  ]
+ },
+ "source_precision": 0.69,
+ "latency_ms": {
+  "median": 43,
+  "p95": 53996,
+  "max": 59295,
+  "errors": 1
+ },
+ "passed": [
+  "A1",
+  "A2",
+  "A3",
+  "A4",
+  "B1",
+  "B2",
+  "B3",
+  "B4",
+  "B5",
+  "B6",
+  "B7",
+  "C1",
+  "C2",
+  "C3",
+  "C4",
+  "C5",
+  "C6",
+  "D1",
+  "D2",
+  "D3",
+  "D4a",
+  "D4b",
+  "D5",
+  "D6a",
+  "D6b",
+  "D7",
+  "E11",
+  "E1a",
+  "E2a",
+  "E3a",
+  "E3b",
+  "E6a",
+  "E6b",
+  "E7a",
+  "E7b",
+  "E8",
+  "E9a",
+  "F2",
+  "F3a",
+  "F3b",
+  "F4",
+  "F5",
+  "F6",
+  "F8"
+ ],
+ "failed": [
+  "D8",
+  "E10",
+  "E1b",
+  "E2b",
+  "E4",
+  "E5",
+  "E9b",
+  "F1",
+  "F7"
+ ],
+ "regressions_since_last_run": [
+  "D8",
+  "E10",
+  "E1b",
+  "E2b",
+  "E4",
+  "E5",
+  "E9b",
+  "F7"
+ ]
+}

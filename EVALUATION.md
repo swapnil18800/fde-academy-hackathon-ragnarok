@@ -9,6 +9,8 @@ Updated 05:10 IST, 19 December 2026. Numbers below are from `eval/results/`; eve
 | Kit starter on the live URL (baseline) | 6 of 110 | 5 of 53 | No planner, database tool, calculator or guards |
 | Pipeline, first local run | 101 of 110 | 49 of 53 | Missed D1 (policy number in the search text), D2 (Hinglish), F1 ("hauled on a flatbed"), F2 (the Manual's cap taken over the wording) |
 | Plus a query rewrite call, id-free search text, a precedence rule, neighbouring clauses | 103 of 110 | 50 of 53 | Fixed D1, F1, F2. Missed B3 (yes/no value on a "who" question), D2, E9b |
+| Live URL, 06:26, after the id fix below and the OpenRouter fallback fix | 103 of 110 | 50 of 53 | Same misses: D2, F1, F2. No regressions. Median 0.6 s, because the replies are saved on the server |
+| Unseen-style set (`eval/extra_questions.jsonl`), live, 06:40 | 27 of 29 | 13 of 14 | Kit starter: 2 of 29. X14 (a question naming wording version 3) missed at retrieval; fixed in 76ef934 and checked on live (7 days, v3 clause F1). Median 24 s: fresh questions ran on the slowest fallback, as Groq's quota was spent |
 | **Live URL, after merging retrieval A1 and A2** | **103 of 110** | **50 of 53** | Level 1 7/7, Level 2 24/28, Level 3 48/51, Level 4 24/24. Missed D2, F1, F2: the passages were retrieved, the fallback model (gpt-oss-20b) decided wrongly. `SCORECARD.md` |
 
 Every check the scorer does not make was 0 on the live run: no invented sources, no barred (draft, archive, other insurer) sources, no planted strings, no personal data patterns. Median answer 2.1 s; 95th percentile 37 s, under the 60 s limit, because free models are rate-limited per minute and the service waits rather than fails.
@@ -78,3 +80,16 @@ RAGAS was not run: it needs a judge model for every question and would spend the
 ## A regression found at 06:20, and the check that now guards it
 
 A kit run at 05:50 (OpenRouter models only, local) scored 72 of 110. It is recorded in `history.csv`, but it does not measure the models: the four calculator questions lost points without any model involved. The cause was our change for spoken claim numbers. It ate the space after a typed number ("CL-26-0004802 under" became "CL-26-0004802under"), so the plan found no claim, and payable, status and claim-file questions went to document search. It had been live since about 05:10. Fixed in `app/pipeline.py`. `tests/test_no_model_paths.py` now runs every kit question that needs no model through the pipeline in CI and checks each with the organisers' scorer. It fails on the old pattern.
+
+## Is a miss the model or the pipeline?
+
+The same 53 kit questions, the same code, with only the model chain changed:
+
+| Chain | Points | Missed | Latency p95 |
+|---|---|---|---|
+| Groq first (gpt-oss-20b, qwen3.8-27b, gpt-oss-120b), live | 103 of 110 | D2, F1, F2 | under 1 s (saved replies); 37 s on the first run |
+| OpenRouter only, Nemotron 3.5 Super first, local | 81 of 110 | D8, E10, E1b, E2b, E4, E5, E9b, F1, F7 | 54 s |
+
+- **D2 and F2 are the model's decision.** Nemotron got both right with the same passages in front of it. A stronger model in first place would likely recover them, at the cost of speed.
+- **F1 is the pipeline's.** Both chains miss it: the definition it needs (Manual 1.14, Metro City) is not among the linked passages.
+- **Nemotron stays last in the chain.** It loses 8 questions the Groq models pass, and its 95th percentile is too close to the 60-second limit.
