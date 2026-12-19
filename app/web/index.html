@@ -267,7 +267,9 @@ iframe.pdf{height:calc(100vh - 200px);min-height:520px}
 
 .lang-sel{background:var(--panel, transparent);color:var(--ink, inherit);border:1px solid var(--accent, #6366f1);border-radius:7px;font:inherit;font-size:12.5px;padding:3px 6px;cursor:pointer}
 .lang-pick span,.side-lang span{font-size:12px;color:var(--muted);margin-right:6px}
-.side-lang{display:flex;align-items:center;padding:4px 12px 8px}
+.side-lang{display:flex;align-items:center;gap:6px;padding:4px 12px 8px;min-width:0}
+.side-lang span{margin-right:0;flex:none}
+.side-lang select{flex:1 1 auto;min-width:0;max-width:100%;text-overflow:ellipsis}
 .side.collapsed .side-lang{display:none}
 /* minimal sign-in */
 #login{position:relative;overflow:hidden;background:var(--bg)}
