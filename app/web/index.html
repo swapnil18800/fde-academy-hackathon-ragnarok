@@ -38,7 +38,8 @@ svg{width:18px;height:18px;flex:none}
 .login-foot{display:flex;gap:10px;align-items:center;margin-top:18px;padding-top:16px;border-top:1px solid var(--line);color:var(--muted);font-size:12.5px}
 .login-foot input{width:160px;border:1px solid var(--line);border-radius:8px;padding:7px 10px}
 /* shell */
-#shell{display:grid;grid-template-columns:232px 1fr;height:100vh}
+#shell{display:grid;grid-template-columns:var(--sw,232px) 1fr;height:100vh;transition:grid-template-columns .2s ease}
+#shell.dragging{transition:none}
 aside.side{background:var(--panel);border-right:1px solid var(--line);display:flex;flex-direction:column;padding:16px 12px}
 aside.side .brand{padding:4px 8px 18px}
 .nav a{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:8px;color:var(--ink2);text-decoration:none;font-weight:500;margin-bottom:2px}
@@ -345,6 +346,28 @@ body,.side,.card,.msg-a,.composer{transition:background-color .25s,color .25s,bo
 .chunk pre{padding:0 14px;max-height:4.65em;overflow:hidden;-webkit-mask-image:linear-gradient(#000 40%,transparent);mask-image:linear-gradient(#000 40%,transparent);transition:max-height .25s ease}
 .chunk.open pre{max-height:none;padding-bottom:12px;-webkit-mask-image:none;mask-image:none}
 #nav a.ext svg:last-child{width:12px;height:12px;margin-left:auto;opacity:.6}
+
+.chart-card h4{margin-bottom:6px}.chart{width:100%;height:auto;display:block;font-size:11px;fill:var(--muted)}
+.chart text{fill:var(--muted)}.chart .gl{stroke:var(--line2);stroke-width:1}.chart .med{stroke:var(--brand2);stroke-dasharray:4 4}.chart .medt{fill:var(--ink2)}
+.chart .lim{stroke:var(--bad);stroke-dasharray:2 4;opacity:.6}.chart .limt{fill:var(--bad)}
+.legend{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin-top:4px}.legend i{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+
+/* collapsible sidebar */
+aside.side{position:relative;min-width:0}
+aside.side .brand{position:relative}
+.side-tgl{margin-left:auto;width:28px;height:28px;display:grid;place-items:center;border-radius:7px;color:var(--muted);flex:none}
+.side-tgl:hover{background:var(--line2);color:var(--ink)}.side-tgl svg{width:16px;height:16px}
+.side-drag{position:absolute;top:0;right:-3px;width:6px;height:100%;cursor:col-resize;z-index:3}
+.side-drag:hover{background:var(--brand-soft)}
+#shell.side-min{--sw:64px}
+#shell.side-min aside.side{padding:16px 8px}
+#shell.side-min aside.side .brand{flex-direction:column;gap:8px;padding:4px 0 14px;align-items:center}
+#shell.side-min aside.side .brand>span,#shell.side-min .sconv-head,#shell.side-min .sconvs,#shell.side-min .nav .sec,#shell.side-min .me>div:not(.avatar),#shell.side-min .me button,#shell.side-min .side-drag{display:none}
+#shell.side-min .side-tgl{margin:0}
+#shell.side-min .nav a{font-size:0;justify-content:center;padding:9px 0;gap:0}
+#shell.side-min .nav a svg:last-child:not(:first-child){display:none}
+#shell.side-min .me{justify-content:center;padding:12px 0 0;margin-top:auto}
+#shell.side-min .side-theme{margin:6px auto}
 </style>
 </head>
 <body>
@@ -368,7 +391,7 @@ body,.side,.card,.msg-a,.composer{transition:background-color .25s,color .25s,bo
 <!-- ============ app ============ -->
 <div id="shell" class="hidden">
   <aside class="side">
-    <div class="brand"><div class="logo">C</div><span>Clausewise <small class="brand-sub">LaneSure claims desk</small></span></div>
+    <div class="brand"><div class="logo">C</div><span>Clausewise <small class="brand-sub">LaneSure claims desk</small></span><button class="ghost side-tgl" id="sidetgl" title="Collapse the sidebar"></button></div>
     <nav class="nav" id="nav"></nav>
     <div class="sconv-head"><span>Conversations</span><button class="ghost" id="snew" title="New conversation">${ICON.plus}</button></div>
     <div class="sconvs" id="clist"></div>
@@ -378,6 +401,7 @@ body,.side,.card,.msg-a,.composer{transition:background-color .25s,color .25s,bo
       <div><b id="me-name"></b><small id="me-sub"></small></div>
       <button title="Sign out" id="logout"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg></button>
     </div>
+    <div class="side-drag" id="sidedrag" title="Drag to resize"></div>
   </aside>
   <main class="view" id="view"></main>
 </div>
@@ -415,6 +439,7 @@ const ICON = {
   moon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>',
   sun: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>',
   play: '<svg viewBox="0 0 24 24" fill="currentColor" style="width:12px;height:12px"><path d="M7 4v16l13-8z"/></svg>',
+  sidebar: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg>',
   lock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:13px;height:13px"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>',
 };
 const S = { token: sessionStorage.getItem("ls_token"), user: JSON.parse(sessionStorage.getItem("ls_user") || "null"), view: "chat",
@@ -482,8 +507,20 @@ function boot() {
   document.querySelectorAll("#nav a").forEach((a) => a.onclick = (e) => { e.preventDefault(); go(a.dataset.v); });
   if (isStaff()) api("/api/monitor").then((m) => {
     if (!m.langfuse?.project_url || $("#nav .ext")) return;
-    $("#nav").insertAdjacentHTML("beforeend", `<a class="ext" href="${esc(m.langfuse.project_url)}" target="_blank" rel="noopener">${ICON.flow}Langfuse traces ${ICON.ext}</a><a class="ext" href="/metrics" target="_blank">${ICON.pulse}Prometheus metrics ${ICON.ext}</a>`);
+    $("#nav").insertAdjacentHTML("beforeend", `<a class="ext" href="${esc(m.langfuse.project_url)}" target="_blank" rel="noopener">${ICON.flow}Langfuse traces ${ICON.ext}</a>`);
   }).catch(() => {});
+  const shell = $("#shell"), tgl = $("#sidetgl");
+  const applySide = () => { const min = localStorage.getItem("ls_side") === "min"; shell.classList.toggle("side-min", min); tgl.title = min ? "Expand the sidebar" : "Collapse the sidebar";
+    if (!min && localStorage.getItem("ls_sw")) shell.style.setProperty("--sw", localStorage.getItem("ls_sw")); else shell.style.removeProperty("--sw");
+    document.querySelectorAll("#nav a").forEach((a) => a.title = min ? a.textContent.trim() : ""); };
+  tgl.innerHTML = ICON.sidebar; tgl.onclick = () => { localStorage.setItem("ls_side", localStorage.getItem("ls_side") === "min" ? "" : "min"); applySide(); };
+  applySide(); setTimeout(applySide, 600);
+  $("#sidedrag").onmousedown = (e) => {
+    e.preventDefault(); shell.classList.add("dragging"); document.body.classList.add("resizing");
+    const move = (ev) => { const w = Math.max(180, Math.min(ev.clientX, 420)); shell.style.setProperty("--sw", w + "px"); };
+    const up = () => { document.removeEventListener("mousemove", move); document.removeEventListener("mouseup", up); shell.classList.remove("dragging"); document.body.classList.remove("resizing"); localStorage.setItem("ls_sw", shell.style.getPropertyValue("--sw")); };
+    document.addEventListener("mousemove", move); document.addEventListener("mouseup", up);
+  };
   $("#snew").innerHTML = ICON.plus;
   $("#snew").onclick = () => { newConv(); if (S.view !== "chat") go("chat"); else { renderConvs(); renderThread(); closeViewer(); $("#q")?.focus(); } };
   renderConvs();
@@ -1100,6 +1137,8 @@ async function showDoc(file, cite) {
 async function viewMonitor() {
   $("#view").innerHTML = topbar("Monitoring", "Live: every answer and model call on this server, as it happens") + `<div class="pad">
     <div class="stats" id="mstats"></div>
+    <div class="grid2"><div class="card chart-card"><h4>Answer time, each answer <span class="muted" id="c1sub"></span></h4><div id="chart1"></div><div class="legend" id="leg1"></div></div>
+      <div class="card chart-card"><h4>Model calls: outcome and median time</h4><div id="chart2"></div><div class="legend"><span><i style="background:#12b76a"></i>answered</span><span><i style="background:#2e90fa"></i>saved reply</span><span><i style="background:#f04438"></i>failed</span></div></div></div>
     <div class="grid2"><div class="card"><h4>Latency by path, last hour</h4><table id="mpath"></table></div>
       <div class="card"><h4>Models, last hour</h4><table id="mmodel"></table></div></div>
     <div class="card logs-card"><h4 style="display:flex;align-items:center;gap:10px">Live log <span class="badge b-ok" id="lstate">connecting</span>
@@ -1116,6 +1155,7 @@ async function viewMonitor() {
       .map(([n, l]) => `<div class="card stat"><div class="n">${n}</div><div class="l">${l}</div></div>`).join("");
     $("#mpath").innerHTML = `<tr><th>Path</th><th class="num">Answers</th><th class="num">Median</th><th class="num">95th</th></tr>` + m.by_path.map((x) => `<tr><td>${esc(x.path)}</td><td class="num">${x.n}</td><td class="num">${sec(x.p50_ms)}</td><td class="num">${sec(x.p95_ms)}</td></tr>`).join("");
     $("#mmodel").innerHTML = `<tr><th>Model</th><th class="num">OK</th><th class="num">Saved</th><th class="num">Failed</th><th class="num">Median</th></tr>` + m.by_model.map((x) => `<tr><td>${esc(shortModel(x.model))}</td><td class="num">${x.ok}</td><td class="num">${x.cached}</td><td class="num">${x.failed ? `<span class="badge b-bad">${x.failed}</span>` : 0}</td><td class="num">${sec(x.p50_ms)}</td></tr>`).join("");
+    drawCharts(m);
     $("#mlinks").innerHTML = m.langfuse.on ? `Langfuse tracing on (${m.langfuse.sent} batches sent${m.langfuse.errors ? `, ${m.langfuse.errors} failed` : ""})${m.langfuse.project_url ? ` · <a href="${esc(m.langfuse.project_url)}" target="_blank" rel="noopener">open the Langfuse project</a>` : ""}` : "Langfuse tracing off";
     setTimeout(loadStats, 5000);
   };
@@ -1143,6 +1183,38 @@ async function viewMonitor() {
       }
     }
   } catch (e) { if ($("#lstate")) { $("#lstate").textContent = "stopped"; $("#lstate").className = "badge"; } }
+}
+
+const PATH_COLOR = { docs: "#6172f3", calc: "#12b76a", db: "#2e90fa", timeline: "#f79009", "db+docs": "#9e77ed", "claimfile+docs": "#ee46bc", refuse: "#98a2b3", none: "#98a2b3" };
+function drawCharts(m) {
+  const W = 560, H = 220, L = 38, R = 10, T = 10, B = 26;
+  const pts = m.series || [];
+  const c1 = $("#chart1"); if (!c1) return;
+  if (!pts.length) { c1.innerHTML = `<div class="empty" style="height:${H}px">No answers in the last hour yet</div>`; }
+  else {
+    const t0 = Math.min(...pts.map((p) => p[0])), t1 = Math.max(...pts.map((p) => p[0]), t0 + 60000);
+    const ymax = Math.max(10, ...pts.map((p) => p[1] / 1000)) * 1.1;
+    const x = (t) => L + (W - L - R) * (t - t0) / (t1 - t0), y = (v) => T + (H - T - B) * (1 - v / ymax);
+    const ticks = [0, ymax / 4, ymax / 2, (3 * ymax) / 4].map((v) => `<g><line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" class="gl"/><text x="${L - 6}" y="${y(v) + 4}" text-anchor="end">${v.toFixed(0)} s</text></g>`).join("");
+    const tl = (t) => new Date(t).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    const p50 = (m.p50_ms || 0) / 1000;
+    const dots = pts.map((p) => `<circle cx="${x(p[0])}" cy="${y(p[1] / 1000)}" r="4" fill="${PATH_COLOR[p[2]] || "#667085"}" opacity=".85"><title>${p[2]} · ${(p[1] / 1000).toFixed(1)} s · ${tl(p[0])} · ${p[3]}</title></circle>`).join("");
+    const lim = 60 < ymax ? `<line x1="${L}" x2="${W - R}" y1="${y(60)}" y2="${y(60)}" class="lim"/><text x="${W - R}" y="${y(60) - 4}" text-anchor="end" class="limt">60 s limit</text>` : "";
+    c1.innerHTML = `<svg viewBox="0 0 ${W} ${H}" class="chart">${ticks}${lim}<line x1="${L}" x2="${W - R}" y1="${y(p50)}" y2="${y(p50)}" class="med"/><text x="${L + 4}" y="${y(p50) - 4}" class="medt">median ${p50.toFixed(1)} s</text>${dots}
+      <text x="${L}" y="${H - 6}">${tl(t0)}</text><text x="${W - R}" y="${H - 6}" text-anchor="end">${tl(t1)}</text></svg>`;
+    const used = [...new Set(pts.map((p) => p[2]))];
+    $("#leg1").innerHTML = used.map((k) => `<span><i style="background:${PATH_COLOR[k] || "#667085"}"></i>${esc(k)}</span>`).join("");
+    $("#c1sub").textContent = `· ${pts.length} answers`;
+  }
+  const mods = m.by_model || []; const c2 = $("#chart2");
+  if (!mods.length) { c2.innerHTML = `<div class="empty" style="height:${H}px">No model calls in the last hour yet</div>`; return; }
+  const rows = mods.slice(0, 8), rh = 24, top = 6, lab = 190, h2 = top + rows.length * rh + 22, max = Math.max(...rows.map((r) => r.calls));
+  const bw = (n) => (W - lab - 70) * n / max;
+  c2.innerHTML = `<svg viewBox="0 0 ${W} ${h2}" class="chart">${rows.map((r, i) => {
+    const yy = top + i * rh; let xx = lab;
+    const seg = [[r.ok, "#12b76a", "answered"], [r.cached, "#2e90fa", "saved"], [r.failed, "#f04438", "failed"]].map(([n, c, l]) => { const w = bw(n); const out = n ? `<rect x="${xx}" y="${yy + 4}" width="${Math.max(w, 2)}" height="${rh - 9}" rx="3" fill="${c}"><title>${esc(r.model)}: ${n} ${l}</title></rect>` : ""; xx += w; return out; }).join("");
+    return `<text x="${lab - 8}" y="${yy + rh / 2 + 4}" text-anchor="end">${esc(shortModel(r.model).slice(0, 26))}</text>${seg}<text x="${xx + 6}" y="${yy + rh / 2 + 4}" class="medt">${r.calls}${r.p50_ms != null ? " · " + (r.p50_ms / 1000).toFixed(1) + " s" : ""}</text>`;
+  }).join("")}</svg>`;
 }
 
 // ---------------- evaluation (staff) ----------------

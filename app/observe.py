@@ -173,6 +173,8 @@ def summary(window_s: float = 3600) -> dict:
                       "failed": sum(1 for m in v if m[3] == "fail"), "p50_ms": _pct([m[4] for m in v if m[3] == "ok"], 50),
                       "p95_ms": _pct([m[4] for m in v if m[3] == "ok"], 95)}
                      for k, v in sorted(by_model.items(), key=lambda kv: -len(kv[1]))],
+        "series": [[round(a[0] * 1000), a[3], a[1], a[2]] for a in ans[-400:]],
+        "model_series": [[round(m[0] * 1000), m[1], m[2], m[3], m[4]] for m in mods[-600:]],
         "langfuse": {"on": bool(_LF.get("on")), "project_url": (f"{_LF['base']}/project/{_LF['project_id']}/traces" if _LF.get("project_id") else None),
                      "sent": _LF.get("sent", 0), "errors": _LF.get("errors", 0)},
     }
@@ -225,7 +227,6 @@ def _clip(x, n=12000):
 def _langfuse_send(run: Run, result, error, now) -> None:
     """One answer as OpenTelemetry spans, in Langfuse's attribute names: a root span for the trace, a span per
     stage and a generation per model attempt. The SDK's batch processor exports them on its own thread."""
-    from opentelemetry import trace as ot
     tracer = _LF["tracer"]
     r = result or {}
     t = r.get("trace") or {}
@@ -244,29 +245,23 @@ def _langfuse_send(run: Run, result, error, now) -> None:
     attrs.update({"langfuse.observation.input": q_in, "langfuse.observation.output": a_out})
     root = tracer.start_span("answer", start_time=ns(run.t0), attributes=attrs)
     run.trace_id = format(root.get_span_context().trace_id, "032x")
-    ctx = ot.set_span_in_context(root)
-    stages: dict[str, dict] = {}  # one span per stage: what it started with as input, what it ended with as output
+    # One entry per answer: the stages and model calls ride along as metadata, not as rows of their own.
+    stages: dict[str, dict] = {}
     for sp in run.spans:
         node, _, state = sp["name"].partition(":")
-        st = stages.setdefault(node, {"start": sp["start"], "end": sp["end"], "in": {}, "out": {}})
+        st = stages.setdefault(node, {"start": sp["start"], "end": sp["end"], "detail": {}})
         st["end"] = max(st["end"], sp["end"])
-        clean = {k: v for k, v in sp["detail"].items() if v not in (None, "", [])}
-        (st["in"] if state == "start" else st["out"]).update(clean)
-    for node, st in stages.items():
-        x = tracer.start_span(node, context=ctx, start_time=ns(st["start"]), attributes={
-            "langfuse.observation.type": "span",
-            "langfuse.observation.input": json.dumps(st["in"] or {"from": "previous stage"}, ensure_ascii=False, default=str)[:8000],
-            "langfuse.observation.output": json.dumps(st["out"] or st["in"], ensure_ascii=False, default=str)[:8000]})
-        x.end(end_time=ns(max(st["end"], st["start"])))
-    for g in run.gens:
-        a = {"langfuse.observation.type": "generation", "gen_ai.request.model": g["model"], "langfuse.observation.model.name": g["model"],
-             "langfuse.observation.input": _clip(g["prompt"]) or "", "langfuse.observation.output": _clip(g["reply"], 4000) or "",
-             "langfuse.observation.level": "WARNING" if g["outcome"] == "fail" else "DEFAULT",
-             "langfuse.observation.metadata.outcome": g["outcome"]}
-        if g["why"] or g["outcome"] == "cached":
-            a["langfuse.observation.status_message"] = g["why"] or "saved reply reused"
-        x = tracer.start_span(g["stage"], context=ctx, start_time=ns(g["start"]), attributes=a)
-        x.end(end_time=ns(max(g["end"], g["start"])))
+        st["detail"].update({k: v for k, v in sp["detail"].items() if v not in (None, "", [])})
+    steps = [{"stage": k, "ms": round((v["end"] - v["start"]) * 1000), **{x: _clip(y, 300) for x, y in v["detail"].items()}} for k, v in stages.items()]
+    calls = [{"stage": g["stage"], "model": g["model"], "outcome": g["outcome"], "ms": round((g["end"] - g["start"]) * 1000),
+              **({"why": g["why"]} if g["why"] else {})} for g in run.gens]
+    root.set_attribute("langfuse.observation.metadata.steps", json.dumps(steps, ensure_ascii=False, default=str)[:12000])
+    root.set_attribute("langfuse.observation.metadata.model_calls", json.dumps(calls, ensure_ascii=False)[:6000])
+    root.set_attribute("langfuse.trace.metadata.steps", " → ".join(f"{x['stage']} {x['ms']} ms" for x in steps)[:2000])
+    root.set_attribute("langfuse.trace.metadata.model_calls", "; ".join(f"{c['stage']}: {c['model']} {c['outcome']} {c['ms']} ms" for c in calls)[:2000])
+    used = [c["model"] for c in calls if c["outcome"] in ("ok", "cached")]
+    if used:
+        root.set_attribute("langfuse.observation.model.name", used[-1])
     root.end(end_time=ns(now))
     _LF["sent"] = _LF.get("sent", 0) + 1
 
