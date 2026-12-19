@@ -90,7 +90,9 @@ def _try_chain(prompt, path, trace, stage, max_tokens, deadline):
         t0 = time.time()
         progress.emit("model", "try", stage=stage, model=model)
         try:
-            client = OpenAI(base_url=base_url, api_key=key or "none", timeout=float(os.environ.get("LLM_TIMEOUT", "25")),
+            # fast providers get a short leash so a stalled call moves on to the next model; never past the budget
+            cap = float(os.environ.get("LLM_TIMEOUT", "25")) if "openrouter" in base_url else float(os.environ.get("LLM_FAST_TIMEOUT", "12"))
+            client = OpenAI(base_url=base_url, api_key=key or "none", timeout=max(3.0, min(cap, deadline - time.time())),
                             max_retries=0)
             kwargs = dict(model=model, messages=[{"role": "user", "content": prompt}], max_tokens=max_tokens, temperature=0)
             if "gpt-oss" in model:

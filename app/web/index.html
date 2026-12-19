@@ -793,7 +793,7 @@ function finishCard(card, a, ms, events, question, collapsed) {
   const cited = new Set(sources);
   const also = isStaff() ? [...new Set([...(t.retrieved || []), ...(t.linked || [])])].filter((x) => !cited.has(x)) : [];
   const fu = a.followups || [];
-  const why = t.why && (a.value === "not_found" || t.fallback) ? `<div class="why"><b>${t.fallback ? "Fallback used" : "Why there is no answer"}</b> ${esc(t.why)}${t.translated ? ` · understood as "${esc(t.translated)}"` : ""}</div>` : t.translated ? `<div class="why soft">Understood as "${esc(t.translated)}"</div>` : "";
+  const why = t.why && (a.value === "not_found" || t.fallback) ? `<div class="why"><b>${t.fallback ? "No model answered in time" : "Why there is no answer"}</b> ${esc(t.why)}${t.translated ? ` · understood as "${esc(t.translated)}"` : ""}</div>` : t.translated ? `<div class="why soft">Understood as "${esc(t.translated)}"</div>` : "";
   card.innerHTML = `<div class="ans">${fmtAnswer(a.answer)}</div>${why}
     <div class="actions">
       <button class="ghost act-copy" title="Copy the answer">${ICON.copy} Copy</button>
@@ -995,8 +995,7 @@ async function renderViewer(host, file, cite, inChat) {
       ${c.version ? `<span class="badge">v${esc(c.version)}</span>` : ""}${c.effective_from ? `<span class="badge">from ${esc(String(c.effective_from).slice(0, 10))}</span>` : ""}${c.effective_to ? `<span class="badge">to ${esc(String(c.effective_to).slice(0, 10))}</span>` : ""}
       ${c.authority ? `<span class="badge" title="precedence rank: 1 wording, 2 circular, 3 manual and SOP, 4 bulletin, 5 FAQ and brochure, 9 record">rank ${esc(c.authority)}</span>` : ""}
       ${c.claim_no ? `<span class="badge b-brand">${esc(c.claim_no)}</span>` : ""}${(c.refs || []).length ? `<span class="badge b-info">refs ${esc(c.refs.join(", "))}</span>` : ""}
-      ${c.min_role && c.min_role !== "customer" ? `<span class="badge b-warn">${ICON.lock} ${esc(c.min_role.replace("_", " "))}</span>` : ""}${c.reader ? `<span class="badge">read by ${esc(c.reader)}</span>` : ""}</div>
-      <span class="cexp">${ICON.chev}</span></div>
+      ${c.min_role && c.min_role !== "customer" ? `<span class="badge b-warn">${ICON.lock} ${esc(c.min_role.replace("_", " "))}</span>` : ""}${c.reader ? `<span class="badge">read by ${esc(c.reader)}</span>` : ""}<span class="cexp">${ICON.chev}</span></div>
       <pre>${esc(c.text)}</pre></div>`).join("")}</div>`;
   host.querySelectorAll(".chunk").forEach((el) => { if (el.classList.contains("hl")) el.classList.add("open"); el.querySelector(".ch").onclick = () => el.classList.toggle("open"); });
   host.querySelector(".vclose")?.addEventListener("click", closeViewer);

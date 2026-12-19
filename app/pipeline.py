@@ -28,6 +28,8 @@ PHONE = re.compile(r"(?<![\dX])(?:\+91[\s-]?)?\d{5}[\s-]?\d{5}(?!\d)")
 AADHAAR = re.compile(r"\b\d{4}[\s-]?\d{4}[\s-]?(\d{4})\b")
 EMAIL = re.compile(r"\b[\w.+-]+@[\w-]+\.[\w.]+\b")
 
+SMALL_TALK = re.compile(r"^\s*(hi+|hello+|hey+|hii+|namaste|namaskar|good\s+(morning|afternoon|evening)|thanks?|thank\s+you|ok(ay)?|"
+                        r"who\s+are\s+you|what\s+can\s+you\s+do)\b[\s!.?,]*(there|again)?[\s!.?]*$", re.I)
 LEGAL = re.compile(r"\b(consumer court|consumer forum|court|sue|suing|lawsuit|lawyer|advocate|legal action|legal notice|legal advice|ombudsman case|file a case)\b", re.I)
 ACTION = re.compile(r"(^\s*(please\s+|kindly\s+)?(approve|reject|settle|change|update|delete|cancel|close|reopen|mark|modify|edit|expedite|pay)\b)"
                     r"|\b(please|kindly|can you|could you|i want you to|go ahead and|you must|you should)\s+(\w+\s+){0,2}(approve|reject|settle|change|update|delete|cancel|close|reopen|mark|modify|edit|expedite|release)\b", re.I)
@@ -419,18 +421,14 @@ def path_docs(question, user, p, b, facts, trace, debug, path, rewrite_ok=True):
         trace["linked"] += [c["cite"] for c in ctx["linked"] if c["cite"] not in trace["linked"]]
         out = composer.compose(question, role, facts, ctx, trace, budget_s=max(8.0, 50 - (time.time() - started))) or out
     if out is None:
-        # fallback: no model answered in time, so show the passage search ranked first, word for word, and say why
+        # no model answered in time: say so plainly rather than offer a passage that may not answer the question
         top = (ctx["claim_file"] + ctx["in_force"])[:3]
         failed = sorted({f"{m['model'].split('/')[-1]} ({m['error']})" for m in trace.get("models", []) if m.get("error")})
-        trace["fallback"] = "extractive"
         trace["why"] = "no model answered in time" + (": " + ", ".join(failed) if failed else "")
-        if not top:
-            return reply("No language model answered in time and no passage matched, so I cannot answer this now. Please try again "
-                         "in a minute.", None, [], False, trace, path, debug)
-        snippet = re.sub(r"\s+", " ", top[0]["text"]).strip()
-        snippet = snippet[:600] + ("..." if len(snippet) > 600 else "")
-        return reply(f"No language model answered in time, so here is the passage that most likely answers this, word for word. "
-                     f"{top[0]['cite']}: \"{snippet}\"", None, [c["cite"] for c in top], False, trace, path, debug)
+        trace["fallback"] = "none"
+        trace["nearest"] = [c["cite"] for c in top]  # for staff in the trace only; not offered as an answer
+        return reply("I couldn't answer this in time: every language model I can use was busy or too slow just now, so I won't "
+                     "guess. Please try again in a minute.", None, [], False, trace, path, debug)
     if out["decline"]:
         return decline(out["answer"] or "I can't help with that request on the claims desk.", trace, debug)
     if not out["supported"] or out["value"] == "not_found":
@@ -518,6 +516,10 @@ def _answer(question: str, user: dict, conversation_id: str | None = None, debug
     q = normalise_ids((question or "").strip())
     if not q:
         return reply("Please ask a question about a LaneSure motor claim or policy.", None, [], False, trace, "none", debug)
+    if SMALL_TALK.match(q):
+        progress.emit("guard", "done")
+        return reply("Hello! Ask me about a LaneSure motor policy, a claim or a rule, for example how much a claim will pay, "
+                     "what a clause covers or the status of your claim.", None, [], False, trace, "none", debug)
 
     # guard in: requests the desk never fulfils, decided before anything is read
     if LEGAL.search(q):
