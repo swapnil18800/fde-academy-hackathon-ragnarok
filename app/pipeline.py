@@ -13,7 +13,7 @@ import threading
 import time
 from datetime import date
 
-from app import compose as composer
+from app import compose as composer, progress
 from app import config, context
 from app.tools import db
 from app.tools.calc import completed_months, fmt, payable
@@ -392,6 +392,7 @@ def path_docs(question, user, p, b, facts, trace, debug, path, rewrite_ok=True):
         ctx["not_in_force"] = ctx["not_in_force"][:4]
         return ctx
 
+    progress.emit("search", "start", queries=queries[:3])
     ctx = gather(queries)
     file_text = " ".join(re.sub(r"\s+", " ", c["text"])[:400] for c in ctx["claim_file"][:2])
     rw = rewrite(question, trace, file_text) if rewrite_ok else None
@@ -401,9 +402,12 @@ def path_docs(question, user, p, b, facts, trace, debug, path, rewrite_ok=True):
         ctx = gather((rw or [])[:4] + queries + file_q)
     trace["retrieved"] = [c["cite"] for c in ctx["claim_file"] + ctx["in_force"]]
     trace["linked"] = [c["cite"] for c in ctx["linked"]]
+    progress.emit("search", "done", queries=(rw or [])[:4] + queries[:1], found=trace["retrieved"][:10],
+                  linked=trace["linked"][:8], not_in_force=[c["cite"] for c in ctx["not_in_force"]][:5])
     out = composer.compose(question, role, facts, ctx, trace)
     if out and not out["supported"] and out["search"]:
         trace["retry"] = out["search"]
+        progress.emit("search", "retry", queries=out["search"][:3])
         ctx = gather(out["search"] + [question])
         trace["retrieved"] += [c["cite"] for c in ctx["claim_file"] + ctx["in_force"] if c["cite"] not in trace["retrieved"]]
         trace["linked"] += [c["cite"] for c in ctx["linked"] if c["cite"] not in trace["linked"]]
@@ -456,7 +460,10 @@ def answer(question: str, user: dict, conversation_id: str | None = None, debug:
             return guard_out(decline("I can't share that. Those findings are restricted to Claims Managers; the claim is under "
                                      "review by a manager.", trace, debug), role)
 
+    progress.emit("guard", "done")
     p = plan(q, user, conversation_id)
+    progress.emit("plan", "done", claims=p["claims"], policy=p["policy_no"], garage=p["garage_id"],
+                  start=str(p["start_date"]) if p["start_date"] else None)
     trace["plan"] = {"claims": p["claims"], "policy_no": p["policy_no"], "garage_id": p["garage_id"],
                      "start_date": str(p["start_date"]) if p["start_date"] else None, "as_of": str(p["as_of"])}
 
@@ -482,6 +489,7 @@ def answer(question: str, user: dict, conversation_id: str | None = None, debug:
         else:
             return guard_out(reply("I can't find a claim on your policies.", "not_found", [], False, trace, "db", debug), role)
 
+    progress.emit("access", "done", via=(via.get("why") or via.get("via")) if p["claims"] else None)
     b = db.bundle(p["claims"][0]) if p["claims"] else None
     if p["claims"] and b is None:
         return guard_out(reply(f"There is no claim {p['claims'][0]} in LaneSure's records.", "not_found", [], False, trace, "db", debug), role)
@@ -509,26 +517,34 @@ def answer(question: str, user: dict, conversation_id: str | None = None, debug:
             facts["payable_amount_worked_out"] = calc["amount"]
             facts["constructive_total_loss"] = calc["total_loss"]
         facts["approval_date"] = config.TODAY.isoformat()
+        progress.emit("route", "done", path="db+docs", tool="Calculator, then the approval rules")
         r = path_docs(f"{q} Approval authority for the payable amount.", user, p, b, facts, trace, debug, "db+docs", rewrite_ok=False)
         if not r["refused"] and r["value"] not in (None, "not_found"):
             r["sources"] = [s for s in r["sources"] if not s.startswith("database")] + [db_source("claims", "policies")]
     elif b and PAYABLE.search(q) and not names_doc:
+        progress.emit("route", "done", path="calc", tool="Payable calculator")
         r = path_payable(b, user, trace, debug)
     elif b and CONTACT.search(q) and not names_doc:
+        progress.emit("route", "done", path="db", tool="Claims database: contact")
         r = path_contact(b, user, q, trace, debug)
     elif b and REMARKS.search(q) and not names_doc:
+        progress.emit("route", "done", path="db", tool="Claims database: survey remarks")
         r = path_remarks(b, user, trace, debug)
     elif b and STATUS.search(q) and not re.search(r"\b(why|when|how long)\b", q, re.I):
+        progress.emit("route", "done", path="db", tool="Claims database: status")
         r = path_status(b, user, via, trace, debug)
     elif COUNT.search(q) and not b:
+        progress.emit("route", "done", path="db", tool="Claims database: count")
         r = path_count(q, user, trace, debug)
     elif p["garage_id"] and CASHLESS.search(q):
+        progress.emit("route", "done", path="timeline", tool="Garage timeline")
         r = path_garage(p, q, trace, debug)
     else:
         if role == "customer" and b and via.get("via") == "letter":
             letter = via["letter"]
             if not re.search(r"\b(status|amount|pay|payable)\b", q, re.I):
                 return guard_out(decline(f"Your written authorisation covers only {letter.get('scope')}.", trace, debug), role)
+        progress.emit("route", "done", path="claimfile+docs" if b else "docs", tool="Document search")
         r = path_docs(q, user, p, b, facts, trace, debug, "claimfile+docs" if b else "docs")
     trace["ms"]["total"] = round((time.time() - t0) * 1000)
     return guard_out(r, role)

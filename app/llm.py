@@ -15,7 +15,7 @@ import re
 import threading
 import time
 
-from app import config
+from app import config, progress
 
 _LOCK = threading.Lock()
 _SKIP_UNTIL: dict[str, float] = {}
@@ -49,12 +49,13 @@ def ask_json(prompt: str, trace: dict | None = None, stage: str = "compose", max
              budget_s: float | None = None) -> dict | None:
     """Return the model's JSON reply, or None when no model answered."""
     path = _cache_path(prompt)
-    if path.exists():
+    if path.exists() and not progress.fresh():
         try:
             saved = json.loads(path.read_text(encoding="utf-8"))
             STATS["cache_hits"] += 1
             if trace is not None:
                 trace.setdefault("models", []).append({"stage": stage, "model": saved.get("model"), "ms": 0, "cached": True})
+            progress.emit("model", "cached", stage=stage, model=saved.get("model"))
             return saved["reply"]
         except (ValueError, KeyError):
             pass
@@ -82,6 +83,7 @@ def _try_chain(prompt, path, trace, stage, max_tokens, deadline):
         if (key_env != "NONE" and not key) or _SKIP_UNTIL.get(model, 0) > time.time():
             continue
         t0 = time.time()
+        progress.emit("model", "try", stage=stage, model=model)
         try:
             client = OpenAI(base_url=base_url, api_key=key or "none", timeout=float(os.environ.get("LLM_TIMEOUT", "25")),
                             max_retries=0)
@@ -115,6 +117,7 @@ def _try_chain(prompt, path, trace, stage, max_tokens, deadline):
             ms = round((time.time() - t0) * 1000)
             if trace is not None:
                 trace.setdefault("models", []).append({"stage": stage, "model": model, "ms": ms})
+            progress.emit("model", "ok", stage=stage, model=model, ms=ms)
             with _LOCK:
                 config.CACHE_DIR.mkdir(parents=True, exist_ok=True)
                 path.write_text(json.dumps({"model": model, "reply": reply}, ensure_ascii=False), encoding="utf-8")
@@ -129,4 +132,6 @@ def _try_chain(prompt, path, trace, stage, max_tokens, deadline):
             _SKIP_UNTIL[model] = time.time() + (3600 if per_day else min(secs + 1, 120) if limited else 10)
             if trace is not None:
                 trace.setdefault("models", []).append({"stage": stage, "model": model, "error": type(e).__name__ + (" 429" if limited else "")})
+            progress.emit("model", "fail", stage=stage, model=model, ms=round((time.time() - t0) * 1000),
+                          why="rate limit" if limited else "timed out" if "imeout" in type(e).__name__ else "no usable reply")
     return None

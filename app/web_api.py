@@ -10,6 +10,7 @@
 """
 from __future__ import annotations
 
+import asyncio
 import base64
 import hashlib
 import hmac
@@ -20,9 +21,10 @@ import secrets
 import time
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Request
+from fastapi.responses import FileResponse, HTMLResponse, StreamingResponse
 from pydantic import BaseModel
 
-from app import config, context, pipeline
+from app import config, context, pipeline, progress
 from app.tools import db
 from app.tools.calc import payable
 
@@ -126,15 +128,90 @@ def me(user: dict = Depends(current_user)):
 class WebAsk(BaseModel):
     question: str
     conversation_id: str | None = None
+    fresh: bool = False  # skip saved model replies, to show the live path
+
+
+def _for_role(r: dict, user: dict) -> dict:
+    """Customers see the stages and models; the passage lists stay with staff."""
+    t = r.get("trace") or {}
+    if user["role"] == "customer":
+        r["trace"] = {k: t.get(k) for k in ("path", "ms", "models") if k in t}
+    r["followups"] = followups(r, user)
+    return r
 
 
 @router.post("/ask")
 def web_ask(req: WebAsk, user: dict = Depends(current_user)):
-    staff = user["role"] != "customer"
+    progress.listen(None, req.fresh)
     r = pipeline.answer(req.question, {"id": user["id"], "role": user["role"]}, req.conversation_id, debug=True)
-    if not staff:
-        r.pop("trace", None)  # how the answer was found is shown to staff only
-    return r
+    return _for_role(r, user)
+
+
+@router.post("/ask/stream")
+async def web_ask_stream(req: WebAsk, user: dict = Depends(current_user)):
+    """The same answer as /api/ask, with each stage sent as it happens (newline-delimited JSON)."""
+    loop = asyncio.get_running_loop()
+    q: asyncio.Queue = asyncio.Queue()
+    staff = user["role"] != "customer"
+
+    def sink(ev: dict):
+        if not staff:
+            ev = {k: v for k, v in ev.items() if k not in ("found", "linked", "not_in_force", "queries")}
+        loop.call_soon_threadsafe(q.put_nowait, ev)
+
+    def work():
+        progress.listen(sink, req.fresh)
+        try:
+            r = pipeline.answer(req.question, {"id": user["id"], "role": user["role"]}, req.conversation_id, debug=True)
+            loop.call_soon_threadsafe(q.put_nowait, {"node": "result", "state": "done", "result": _for_role(r, user)})
+        except Exception as e:  # noqa: BLE001
+            loop.call_soon_threadsafe(q.put_nowait, {"node": "result", "state": "fail", "why": type(e).__name__})
+
+    async def events():
+        task = asyncio.create_task(asyncio.to_thread(work))
+        yield "data: " + json.dumps({"node": "start", "state": "done", "t": round(time.time() * 1000), "fresh": req.fresh}) + "\n\n"
+        while True:
+            ev = await q.get()
+            yield "data: " + json.dumps(ev, ensure_ascii=False) + "\n\n"
+            if ev["node"] == "result":
+                break
+        await task
+
+    # Server-sent events, uncompressed, so the proxy passes each stage on at once
+    return StreamingResponse(events(), media_type="text/event-stream",
+                             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no", "Content-Encoding": "identity"})
+
+
+def followups(r: dict, user: dict) -> list[str]:
+    """Next questions offered under an answer, from what it was about. Built by code, no model call."""
+    t = r.get("trace") or {}
+    claims = ((t.get("plan") or {}).get("claims")) or []
+    path = t.get("path")
+    out = []
+    if r.get("refused"):
+        return []
+    if claims:
+        c = claims[0]
+        options = {"db": f"What is the status of claim {c}?", "calc": f"How much will LaneSure pay on claim {c}?"}
+        mine = user["role"] == "customer"
+        out = [v for k, v in options.items() if k != path]
+        out.append(f"Which garage is repairing {'my ' if mine else ''}claim {c}, and is it cashless?")
+        if not mine:
+            out.append(f"Who has the authority to approve the payable amount on claim {c}?")
+    else:
+        for s in r.get("sources") or []:
+            if s.startswith("database") or ", " not in s:
+                continue
+            f, loc = s.rsplit(", ", 1)
+            name = re.sub(r"^\d+[_ ]", "", f.rsplit(".", 1)[0]).replace("_", " ")
+            out.append(f"What does {loc} of the {name} say in full?")
+            if len(out) == 2:
+                break
+        if path in ("docs", "not_found") and user["role"] == "customer":
+            out.append("What documents do I need to make a claim?")
+        elif path == "docs":
+            out.append("Is anything newer than this in force, such as a circular or an endorsement?")
+    return out[:3]
 
 
 @router.post("/transcribe")
@@ -294,6 +371,80 @@ def document(name: str, user: dict = Depends(current_user)):
     return {"file": name, "excluded": _why_excluded(chunks[0]),
             "chunks": [{**{k: c.get(k) for k in keys}, "text": pipeline.mask_text(c.get("text") or "", user["role"])}
                        for c in chunks]}
+
+
+NATIVE = {".pdf": "application/pdf", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".wav": "audio/wav",
+          ".mp3": "audio/mpeg", ".md": "text/markdown; charset=utf-8", ".txt": "text/plain; charset=utf-8",
+          ".csv": "text/csv; charset=utf-8"}
+
+
+@router.get("/files/{name:path}")
+def original_file(name: str, user: dict = Depends(current_user)):
+    """The original file, for a reader allowed at least one of its passages. The path comes from the index, never
+    from the request, so nothing outside the data room can be served. Protected files are not served."""
+    chunks = [c for c in _visible_chunks(user, include_excluded=True) if c["file"] == name]
+    if not chunks:
+        raise HTTPException(status_code=404, detail="That document is not available to you.")
+    rel = chunks[0].get("path") or name
+    root = (config.DATA_DIR / "documents").resolve()
+    f = (root / rel).resolve()
+    if root not in f.parents or not f.is_file():
+        raise HTTPException(status_code=404, detail="The original file is not in the data room.")
+    if f.suffix.lower() == ".pdf":
+        from pypdf import PdfReader
+        try:
+            protected = PdfReader(str(f)).is_encrypted
+        except Exception:  # noqa: BLE001  (a damaged file is served as it is; the browser shows what it can)
+            protected = False
+        if protected:
+            raise HTTPException(status_code=409, detail="This file is password-protected; its passages are shown instead.")
+    if f.suffix.lower() == ".docx":
+        return HTMLResponse(_docx_html(f), headers={"Cache-Control": "private, max-age=600"})
+    kind = NATIVE.get(f.suffix.lower())
+    if not kind:
+        raise HTTPException(status_code=415, detail="This kind of file is shown as passages.")
+    return FileResponse(f, media_type=kind, headers={"Content-Disposition": "inline", "Cache-Control": "private, max-age=600"})
+
+
+def _docx_html(f) -> str:
+    """A Word file as plain HTML: headings, paragraphs and tables, with tracked insertions and deletions marked,
+    so a proposed change is seen as proposed. Built from escaped text only."""
+    import html
+    import zipfile
+    from xml.etree import ElementTree as ET
+    W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
+    root = ET.fromstring(zipfile.ZipFile(f).read("word/document.xml"))
+
+    def runs(p) -> str:
+        ins_ids = {id(t) for i in p.iter(W + "ins") for t in i.iter(W + "t")}
+        html_out = []
+        for el in p.iter():
+            if el.tag == W + "t" and el.text:
+                txt = html.escape(el.text)
+                html_out.append(f"<ins>{txt}</ins>" if id(el) in ins_ids else txt)
+            elif el.tag == W + "delText" and el.text:
+                html_out.append(f"<del>{html.escape(el.text)}</del>")
+        return "".join(html_out)
+
+    parts = []
+    body = root.find(W + "body")
+    for el in list(body if body is not None else []):
+        if el.tag == W + "p":
+            style = el.find(f"{W}pPr/{W}pStyle")
+            val = (style.get(W + "val") if style is not None else "") or ""
+            text = runs(el)
+            if not text.strip():
+                continue
+            level = re.search(r"(?i)heading\s*(\d)", val)
+            tag = f"h{min(int(level.group(1)) + 1, 4)}" if level else "h2" if val.lower() == "title" else "p"
+            parts.append(f"<{tag}>{text}</{tag}>")
+        elif el.tag == W + "tbl":
+            rows = []
+            for tr in el.iter(W + "tr"):
+                cells = "".join(f"<td>{''.join(runs(p) for p in tc.iter(W + 'p'))}</td>" for tc in tr.iter(W + "tc"))
+                rows.append(f"<tr>{cells}</tr>")
+            parts.append("<table>" + "".join(rows) + "</table>")
+    return "\n".join(parts)
 
 
 # ---------------- evaluation ----------------
