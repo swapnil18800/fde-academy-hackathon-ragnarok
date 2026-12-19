@@ -64,7 +64,7 @@ Questions about status, counts, contacts, amounts and garages use no model. A do
 | **Every answer as a graph: the path taken, branches not taken** | **Executive: contacts masked** | **Monitoring: latency and model calls, live** |
 | ![graph](screenshots/08_executive_answer_with_process_graph.png) | ![masked](screenshots/10_executive_claim_contacts_masked.png) | ![monitoring](screenshots/15_monitoring_live_charts_and_log.png) |
 
-All eighteen, with captions, are in [screenshots/](screenshots/README.md).
+All nineteen, with captions, are in [screenshots/](screenshots/README.md).
 
 ## Repository layout
 
@@ -120,6 +120,10 @@ Links: [Monitoring view](https://13-233-31-18.sslip.io) (sign in as any staff me
 | **`/metrics`** | Prometheus histograms `clausewise_answer_seconds{path,channel}` and `clausewise_model_call_seconds{model,stage,outcome}`, ready for a Prometheus or Grafana Cloud scraper. |
 | **Grafana Cloud** | The same answer and model-call numbers pushed every 15 s over OpenTelemetry into Grafana Cloud's Prometheus, with counters for answers and model calls. The dashboard, [deploy/grafana_dashboard.json](deploy/grafana_dashboard.json), shows answers per minute by path, answer time by path, model calls by outcome, model speed, and declined and not-found answers. Off when the `GRAFANA_*` settings are empty. |
 | **Server** | `docker logs -f ragnarok` prints the same lines as the Monitoring view: `ASK`, one line per stage, one per model call, and `DONE` with path, time, value, sources and failures. |
+
+![Grafana dashboard: answers per minute by path, answer time by path, model calls by outcome, model speed, declined and not-found answers](screenshots/17_grafana_dashboard.png)
+
+The Grafana dashboard after the 53 kit questions were replayed through the app: the stacked bars show the mix of paths and of model outcomes, and the red bars are failed model calls that fell through to the next model in the chain.
 
 ## When a model is not available
 

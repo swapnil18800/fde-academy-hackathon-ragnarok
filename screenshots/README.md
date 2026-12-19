@@ -22,3 +22,4 @@ Taken from the live service (https://13-233-31-18.sslip.io) on 19 December 2026,
 | `14_how_it_works_and_roles.png` | The five stages and who may see what |
 | `15_monitoring_live_charts_and_log.png` | Monitoring for staff: answer time per answer by path, model calls by outcome, latency tables and the live service log |
 | `16_night_mode_collapsed_sidebar.png` | Night mode with the sidebar collapsed to icons |
+| `17_grafana_dashboard.png` | Grafana Cloud: answers per minute by path, answer time by path, model calls by outcome and speed, declined and not-found answers, from Prometheus metrics the app pushes every 15 s. Taken from the Grafana dashboard after the 53 kit questions were replayed |
