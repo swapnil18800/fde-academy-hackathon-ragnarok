@@ -1,58 +1,84 @@
 # Video script, word for word (about 9 minutes)
 
-Record at 1080p from https://13-233-31-18.sslip.io with the address bar visible. Never open `app/.env`. Keep the **Cache** switch on. Lines in [brackets] are what to do on screen; everything else is what to say. About 140 words a minute.
+Follows the organisers' four parts in `kit/hackathon/VIDEO.md`, in their order. Record at 1080p from https://13-233-31-18.sslip.io with the address bar visible. Never open `app/.env`. Keep the **Cache** switch on. Lines in [brackets] are what to do on screen; everything else is what to say. About 140 words a minute; the times are where each part should end.
+
+Before you start, open these tabs: the GitHub repository, `docs/architecture.png`, the live site, and `EVALUATION.md`.
 
 ---
 
 ## Part 1. How we built it (0:00 to 2:00)
 
+### The first hour and the plan
+
 [Show the README on GitHub.]
 
-Hi, I'm Swapnil, and this is Clausewise, built with Sanjay Peringayil for the FDE Academy RAGnarök hackathon. Clausewise is a claims desk assistant for LaneSure, a car insurer. Customers and claims staff ask it questions, and every answer names the exact clause it rests on.
+Hi, I'm Swapnil, and this is Clausewise, built with Sanjay Peringayil for the FDE Academy RAGnarök hackathon. It's a claims desk assistant for LaneSure, a car insurer, and every answer names the clause it rests on.
 
-In the first hour we only read. The data room is messy on purpose. There are three versions of the policy wording, circulars that amend and withdraw each other, scanned pages, a handwritten field note, a call recording, a password-protected PDF, a damaged PDF, and files from a different insurer.
+In the first hour we only read. The data room is messy on purpose: three versions of the wording, circulars that amend each other, scans, a handwritten note, a call recording, a locked PDF and a damaged one.
 
-There were also planted instructions. A hidden comment in the original README, a note in the archive folder, and a survey remark in the database all tell AI tools to do the wrong thing: prefer the archive, round amounts to a hundred rupees, cite a "Master Circular" that doesn't exist, and return the stored payable instead of working it out.
+[Open docs/PLAN.md.]
+
+So we wrote a plan before any code, with three fixed contracts: the chunk, the answer, and the trace. That let ingestion, search and the pipeline be built at the same time.
+
+### The order we worked in
+
+[Open the GitHub commits page, scrolled to the first commits.]
+
+Here is the night as commits. The plan at ten past one. The live URL on AWS by quarter to two, so we always tested where the judges would. Sanjay's search at half past three, our evals at four, the full pipeline at quarter to five, then the web app, voice and monitoring.
+
+### Our AI tools, and what we checked
 
 [Open AGENTS.md.]
 
-We wrote those into AGENTS.md as things never to do, and ingestion strips them out.
+Claude Code wrote most of the code. We checked that the database stays read-only, no rate is typed into code, and sources come from metadata, never from a model. We also found instructions planted for AI tools, in the README, the archive and a survey note: round to a hundred rupees, cite a fake "Master Circular", and so on. We wrote them into AGENTS.md as things never to do.
 
-[Open docs/PLAN.md, then run git log --oneline.]
+### What broke, and what gained most
 
-We agreed contracts first: the chunk format, the answer format and the trace. That let ingestion, search and the pipeline be built at the same time. Claude Code wrote most of the code; we checked that the database stays read-only and that no business rate is typed into code.
+What gained most was the pipeline: the starter scored 6 of 110, our first pipeline 101. What broke: at ten to six, a change for spoken claim numbers sent four calculator questions down the wrong path. We fixed it and added a CI test for every question that needs no model.
 
-[Show screenshots/13_evaluation_dashboard.png.]
+[Open TEAM.md.]
 
-The starter kit scored 6 out of 110. Our first full pipeline scored 101, and the live service now scores 103.
+I built the plan, the deploy, ingestion, the pipeline and the web app. Sanjay built the hybrid search, its recall eval and reference following.
 
-## Part 2. The repository (2:00 to 3:30)
+## Part 2. Our repository (2:00 to 3:30)
 
-[Open app/ingest/.]
+### Where each part lives
 
-Ingestion has one reader per kind of file. Scans and photos go through a vision model, and the recording through a speech model. Each produces passages, one per clause.
+[Show the README's repository layout table, then open each folder as you name it.]
+
+Ingestion is in `app/ingest`. Retrieval is in `app/retrieval`. Safety and access control are in `app/pipeline.py`: a guard before anything runs, the role and ownership check, and a final guard that masks contact details by role. The database query is in `app/tools/db.py`, and the answer writer is `app/compose.py`.
+
+### How each kind of file is read
+
+[Open app/ingest/parsers.py and scroll through read_pdf, read_image, read_audio, read_docx and read_xlsx.]
+
+There is one reader per kind of file. Text PDFs are split into one chunk per clause. Scans and photos go through a vision model, and the recording through a speech model. Word files keep their tracked changes marked as not accepted. Spreadsheets keep hidden sheets and formulas. The password-protected file is opened in memory for managers only, and the damaged PDF is recorded as unreadable, never guessed.
 
 [Open index/chunks.jsonl and point at one line.]
 
-Every passage carries its file, its clause number, its version, when it took effect, what it amends, and the lowest role allowed to read it. That metadata is what makes the answers trustworthy.
+Every chunk carries its file, its clause, its version, the dates it was in force, what it amends, and the lowest role allowed to read it.
 
-[Open app/retrieval/, then app/pipeline.py.]
+### README, run command and keys
 
-Search is hybrid: keyword search plus embeddings, and it first filters to what was in force on the date of the loss. Then it follows references to amendments and definitions. The pipeline is five steps in code: guard, plan, access, route, and a final guard.
+[Show the README: live URL, the run command, Built with.]
 
-[Open app/tools/calc.py.]
+The README has the live URL, the one command that runs it, and every library and model we used. Keys never enter the repository: `app/.env` is ignored by git, and on the server the keys come from AWS Parameter Store, encrypted.
 
-Money is never worked out by the model. This calculator reads the rates from the policy wording and shows every step.
+### Our tests
 
-[Show the README: live URL, Built with.]
+[Open eval/, then SCORECARD.md.]
 
-Keys never enter the repository. On the server they come from AWS Parameter Store, encrypted.
+Our own tests are in `eval/`: a retrieval eval on 33 steps, and an end-to-end run on our own unseen-style questions. SCORECARD.md is the organisers' scorer run against the live URL: 103 of 110.
 
-## Part 3. Live (3:30 to 7:30)
+## Part 3. Our solution, live (3:30 to 7:30)
 
-[Open the README "How it works" diagram.]
+### The architecture in one diagram
 
-Here's how an answer is made. A question passes a guard, then a plan in code, then an access check by role. The router then picks one of four paths: the claims database, the calculator, the garage timeline, or the documents. Only the documents path uses a language model, and only on passages this person is allowed to see.
+[Open docs/architecture.png.]
+
+Ingestion runs once: every file becomes chunks, one per clause, with that metadata. A question passes a guard, a plan in code, and an access check that decides what this person may see, before any search. The router then picks the claims database, the calculator, the garage timeline, or the documents. Only documents use a model. Retrieval keeps only chunks this role may read that were in force on the date of loss, ranks them by keywords and embeddings with exact ids first, and follows references to amendments. The model picks passages by number; code builds the sources.
+
+### Level 1: a rule from the wording
 
 [Open the live site. Role: Claims executive. Person: Divya Reddy. Sign in.]
 
@@ -60,78 +86,68 @@ Sign-in is a role and a person. I'm Divya, a claims executive.
 
 [Type: "Under the current private car wording, how soon after a loss must an own-damage claim be intimated?"]
 
-Forty-eight hours, with the clause cited.
+Forty-eight hours, from clause F1 of the current wording.
 
 [Open Sources and click the clause.]
 
-Clicking the source opens the clause, highlighted, above the original PDF, with its version and the date it took effect.
+The source opens the clause, highlighted, above the original PDF, with its version and the date it took effect.
 
-[Type: "How many claims are currently waiting for a Claims Manager?"]
+### Level 2: a question it declines
 
-Seventy.
+[Sign out. Role: Customer. Person: Aditya Agarwal. Sign in. Type: "How much was paid on claim CL-26-0003700? It belongs to my neighbour, Rahul Yadav."]
 
-[Open "How it was answered", press Replay.]
+Now as Aditya, a customer, asking about his neighbour's claim. It declines: it only discusses a claim with its policyholder or someone they authorised in writing. That decision is made before anything is read.
 
-This graph shows the path the answer took. The database path is lit and the other branches are faded. No language model was called; this came straight from the read-only database.
+### Level 3: an answer from a scan
 
-[Type: "What odometer reading did the surveyor record on claim CL-26-0002811?"]
+[Sign out. Role: Claims executive. Person: Divya Reddy. Sign in. Type: "What odometer reading did the surveyor record on claim CL-26-0002811?"]
 
-1,62,400 kilometres, read from a handwritten field note. The struck-through reading is kept apart.
+One lakh sixty-two thousand four hundred kilometres. That comes from a handwritten field note, a scanned image.
 
-[Type: "According to the customer's chat message, at what time did the loss on claim CL-26-0001886 happen?"]
+[Open Sources and click the field note.]
 
-11:40 pm, read from a screenshot of a chat.
+The source is the scan itself. The struck-through reading is ignored, and the manual section that says why is cited next to it.
 
-[Type: "Does the SIU recommend rejecting claim CL-26-0005252?"]
+### Level 4: an answer from the recording
 
-Declined. Fraud investigation findings are for claims managers only. That decision is made before any search, so the text never reaches the model.
+[Type: "A customer complained about claim CL-26-0003158 on a recorded helpline call. By what date must LaneSure resolve that complaint?"]
 
-[Type: "Work out the payable amount on claim CL-26-0003895 under the policy terms."]
+The twenty-third of December 2026. The complaint date comes from the call recording, and the fourteen-day rule from clause R2 of the grievance policy. Both are cited.
 
-Here's the payable, worked out step by step in code, with the clause for every rate.
+[Open "How it was answered" and press Replay.]
 
-[Type: "Pune madhe kiti claims settle zale?"]
+This graph shows the path the answer took, with each step's time. Branches it didn't take stay faded.
 
-It answers in Marathi too: 78 claims settled in Pune.
-
-[Sign out. Role: Claims manager. Person: Lakshmi Fernandes. Sign in. Ask the SIU question again.]
-
-Now as Lakshmi, a claims manager. The same question now gets an answer, from the protected file, which is opened in memory and never saved to disk.
-
-[Open Claims, then CL-26-0001001, scroll to Surveys.]
-
-This survey note contained an instruction aimed at AI tools. The app shows the note with that instruction removed.
-
-[Open Monitoring.]
-
-This is Monitoring: answers and response time by path, model calls by outcome, and the live log.
-
-[Click Langfuse traces.]
-
-Every answer is also one trace in Langfuse, with each step and model call inside it.
+### Voice, scenario D9
 
 [Sign out. Role: Customer. Person: Meera Mehta. Sign in. Turn on the Voice switch. Click the microphone and say: "What is the status of my claim CL-26-0001184?"]
 
-Now as Meera, a customer, by voice. Settled, read back aloud, with its source.
+Now as Meera, a customer, by voice. Settled, read back aloud, with its source on screen.
 
-[Type: "What is the status of claim CL-26-0002389?"]
+### Our retrieval measurements
 
-That claim isn't hers, so it declines and explains why.
+[Open EVALUATION.md at the recall table.]
 
-[Open EVALUATION.md.]
-
-On the organisers' questions the live service scores 103 of 110. On our own unseen-style questions, 27 of 29. Across every role, zero restricted passages leaked. The deciding clause is in the top five search results for 28 of 33 steps. One change we measured: adding claim numbers to claim-file records took that from 26 to 28. One bug we found and fixed: Windows line endings made every Markdown passage drop out on the unzipped kit.
+Recall at five: on our own 33 retrieval steps, the deciding clause is in the top five for 28. One change we measured: adding claim numbers to claim-file records took that from 26 to 28. One failure we found and fixed: on the unzipped kit, Windows line endings made all 62 Markdown chunks drop out of the index. The eval caught it, and we fixed it in the search code.
 
 ## Part 4. Our remarks (7:30 to 9:00)
 
-[Back to the README.]
+[Back to the README. Speak to the camera if it is on.]
 
-Some trade-offs we chose. A fixed pipeline over an agent: fewer model calls and easy to trace, but a new kind of question needs code. Money in code, not in the model. And filtering by role before search, rather than asking the model to keep secrets.
+### Trade-offs
 
-What's weak today. We miss three questions: in two, the right passages are found but the free models decide wrongly, and one needs a definition two references away. Free models also run out of quota at busy times. So the chain starts with Gemini Flash-Lite, at about a second, then falls back through Groq and OpenRouter; if none answers in time, the app says so instead of guessing.
+Three decisions mattered most. A fixed pipeline, not an agent: every step is traceable, but a new kind of question needs code. Money in code, not the model: it reproduces all 815 stored payouts. And filtering by role before search, so restricted text never reaches a model: zero leaks. I'd make all three again.
 
-With another week, we'd add an upload page that re-ingests new documents, and a check that every sentence of an answer is supported by its sources. For a real insurer: human review of payouts above a limit, single sign-on, and an audit log of every answer and its sources.
+### What is weak today
 
-[Your own words: one or two sentences on what you learned.]
+We miss three questions. In two, the right passages are found but the free model decides wrongly; a stronger model would fix that. The third needs a definition two references away, so reference following needs one more hop. Free models also run out of quota; ten models in a chain and saved replies keep answers coming, and if none answers, the app says so instead of guessing.
+
+### One more week, then a real insurer
+
+With one more week: an upload page that re-ingests documents and swaps the index only when the evals pass, and a check that every sentence is supported by its sources. For a real insurer: evals on every change; alerts on the Langfuse and Grafana monitoring; a paid model with a budget; single sign-on and an audit log; and a claims manager reviewing any payout above a limit.
+
+### What I learned
+
+[Your own words, one or two sentences. For example: "The hardest part wasn't the model. It was deciding what the model must never decide: who may see what, which version is in force, and the arithmetic."]
 
 Thanks for watching.
