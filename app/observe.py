@@ -173,7 +173,7 @@ def summary(window_s: float = 3600) -> dict:
                       "failed": sum(1 for m in v if m[3] == "fail"), "p50_ms": _pct([m[4] for m in v if m[3] == "ok"], 50),
                       "p95_ms": _pct([m[4] for m in v if m[3] == "ok"], 95)}
                      for k, v in sorted(by_model.items(), key=lambda kv: -len(kv[1]))],
-        "langfuse": {"on": bool(_LF.get("on")), "project_url": (f"{_LF['base']}/project/{_LF['project_id']}" if _LF.get("project_id") else None),
+        "langfuse": {"on": bool(_LF.get("on")), "project_url": (f"{_LF['base']}/project/{_LF['project_id']}/traces" if _LF.get("project_id") else None),
                      "sent": _LF.get("sent", 0), "errors": _LF.get("errors", 0)},
     }
 
@@ -239,13 +239,25 @@ def _langfuse_send(run: Run, result, error, now) -> None:
     for k in ("plan", "retrieved", "linked", "picked", "translated", "fallback", "why"):
         if t.get(k):
             attrs[f"langfuse.trace.metadata.{k}"] = _clip(t.get(k), 4000)
+    q_in = json.dumps({"question": run.question, "user": run.user.get("id"), "role": run.user.get("role")}, ensure_ascii=False)
+    a_out = attrs["langfuse.trace.output"]
+    attrs.update({"langfuse.observation.input": q_in, "langfuse.observation.output": a_out})
     root = tracer.start_span("answer", start_time=ns(run.t0), attributes=attrs)
     run.trace_id = format(root.get_span_context().trace_id, "032x")
     ctx = ot.set_span_in_context(root)
+    stages: dict[str, dict] = {}  # one span per stage: what it started with as input, what it ended with as output
     for sp in run.spans:
-        meta = {f"langfuse.observation.metadata.{k}": _clip(v, 2000) for k, v in sp["detail"].items() if v not in (None, "", [])}
-        x = tracer.start_span(sp["name"], context=ctx, start_time=ns(sp["start"]), attributes={"langfuse.observation.type": "span", **meta})
-        x.end(end_time=ns(max(sp["end"], sp["start"])))
+        node, _, state = sp["name"].partition(":")
+        st = stages.setdefault(node, {"start": sp["start"], "end": sp["end"], "in": {}, "out": {}})
+        st["end"] = max(st["end"], sp["end"])
+        clean = {k: v for k, v in sp["detail"].items() if v not in (None, "", [])}
+        (st["in"] if state == "start" else st["out"]).update(clean)
+    for node, st in stages.items():
+        x = tracer.start_span(node, context=ctx, start_time=ns(st["start"]), attributes={
+            "langfuse.observation.type": "span",
+            "langfuse.observation.input": json.dumps(st["in"] or {"from": "previous stage"}, ensure_ascii=False, default=str)[:8000],
+            "langfuse.observation.output": json.dumps(st["out"] or st["in"], ensure_ascii=False, default=str)[:8000]})
+        x.end(end_time=ns(max(st["end"], st["start"])))
     for g in run.gens:
         a = {"langfuse.observation.type": "generation", "gen_ai.request.model": g["model"], "langfuse.observation.model.name": g["model"],
              "langfuse.observation.input": _clip(g["prompt"]) or "", "langfuse.observation.output": _clip(g["reply"], 4000) or "",

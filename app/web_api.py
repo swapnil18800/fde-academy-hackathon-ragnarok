@@ -22,7 +22,7 @@ import secrets
 import time
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Request
-from fastapi.responses import FileResponse, HTMLResponse, StreamingResponse
+from fastapi.responses import FileResponse, HTMLResponse, Response, StreamingResponse
 from pydantic import BaseModel
 
 from app import config, context, llm, observe, pipeline, progress
@@ -186,8 +186,13 @@ async def web_ask_stream(req: WebAsk, user: dict = Depends(current_user)):
             r = pipeline.answer(req.question, {"id": user["id"], "role": user["role"]}, req.conversation_id, debug=True)
             raw = r.get("trace") or {}
             _remember(req.conversation_id, req.question, r)
-            put({"node": "result", "state": "done", "result": _for_role(r, user)})
-            more = insight(req.question, r, raw, user, earlier)
+            nxt = raw.get("next")
+            res = _for_role(r, user)
+            if nxt:  # the answering model already wrote them: no second call
+                fu = [x for x in nxt["followups"] if not pipeline.LEGAL.search(x) and not pipeline.ACTION.search(x)]
+                res["reasoning"], res["followups"] = nxt["reasoning"], fu
+            put({"node": "result", "state": "done", "result": res})
+            more = None if nxt else insight(req.question, r, raw, user, earlier)
             if more:
                 put({"node": "insight", "state": "done", "t": round(time.time() * 1000), **more})
         except Exception as e:  # noqa: BLE001
@@ -532,6 +537,41 @@ def _docx_html(f) -> str:
                 rows.append(f"<tr>{cells}</tr>")
             parts.append("<table>" + "".join(rows) + "</table>")
     return "\n".join(parts)
+
+
+# ---------------- natural voice ----------------
+
+class Speak(BaseModel):
+    text: str
+
+
+TTS_MODEL = os.environ.get("TTS_MODEL", "canopylabs/orpheus-v1-english")
+TTS_VOICE = os.environ.get("TTS_VOICE", "hannah")
+
+
+@router.post("/tts")
+def tts(req: Speak, user: dict = Depends(current_user)):
+    """One sentence of an answer as speech, from Groq's Orpheus voice; saved, so a repeat costs nothing.
+    A 503 tells the page to use the browser's own voice instead."""
+    text = re.sub(r"\s+", " ", req.text).strip()[:400]
+    key = os.environ.get("GROQ_API_KEY")
+    if not text or not key:
+        raise HTTPException(status_code=503, detail="no voice model")
+    path = config.CACHE_DIR / "tts" / (hashlib.sha256(f"{TTS_MODEL}|{TTS_VOICE}|{text}".encode()).hexdigest()[:32] + ".wav")
+    if not path.exists():
+        import urllib.error
+        import urllib.request
+        body = json.dumps({"model": TTS_MODEL, "voice": TTS_VOICE, "input": text, "response_format": "wav"}).encode()
+        rq = urllib.request.Request("https://api.groq.com/openai/v1/audio/speech", body,
+                                    {"Authorization": "Bearer " + key, "Content-Type": "application/json"})
+        try:
+            audio = urllib.request.urlopen(rq, timeout=20).read()
+        except (urllib.error.URLError, TimeoutError) as e:
+            observe._line(f"tts: unavailable ({type(e).__name__}: {str(getattr(e, 'code', '') or e)[:60]})", "warn")
+            raise HTTPException(status_code=503, detail="voice model unavailable")
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(audio)
+    return Response(path.read_bytes(), media_type="audio/wav")
 
 
 # ---------------- monitoring (staff) ----------------

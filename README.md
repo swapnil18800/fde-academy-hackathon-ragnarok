@@ -94,6 +94,8 @@ Our own evals, with the reasons for every lost point: `bash eval/run.sh http://1
 
 ## Observability: what happened on every answer
 
+Links: [Monitoring view](https://13-233-31-18.sslip.io) (sign in as any staff member, then Monitoring) · [Langfuse traces](https://us.cloud.langfuse.com/project/cmxtrqftw04b5ad0djywk83tv/traces) (team members of the Langfuse project) · [Prometheus metrics](https://13-233-31-18.sslip.io/metrics)
+
 | Where | What you see |
 |---|---|
 | **Web app, each answer** | "How it was answered": the live process graph (guard, plan, access, route, search, model, checks) with timings, every model attempt and why one failed, the passages found and picked, a short reasoning note, and a link to the answer's trace in Langfuse (staff). If no answer could be given, the reason is shown on the answer. |

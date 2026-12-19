@@ -9,7 +9,7 @@ import json
 import re
 from datetime import date, timedelta
 
-from app import config, llm
+from app import config, llm, progress
 from app.tools.timeline import long_date
 
 RULES = """You answer questions for the claims desk of LaneSure General Insurance. Today is {today}. The person asking is a {role}.
@@ -79,9 +79,20 @@ def tidy_value(v):
     return s
 
 
+WEB_EXTRA = """
+
+In the web app, add two more keys to the same JSON object:
+"reasoning": one or two plain sentences on which document decided the answer and what was set aside (an older version, a draft, a general rule that a specific one overrides);
+"followups": up to three short questions this person would naturally ask next, answerable from LaneSure's documents or their own records, in the language of the QUESTION. No legal action, no approvals, no other people's claims, nothing already asked."""
+
+
 def compose(question: str, role: str, facts: dict, ctx: dict, trace: dict, budget_s: float | None = None) -> dict | None:
-    """Returns {"answer", "value", "picked": [chunk], "supported", "decline", "search"} or None when no model answered."""
+    """Returns {"answer", "value", "picked": [chunk], "supported", "decline", "search"} or None when no model answered.
+    In the web app the same call also returns the reasoning and follow-up questions, so no second call is needed;
+    POST /ask keeps the plain prompt, and a saved reply to the plain prompt is reused there too."""
     prompt, docs = prompt_for(question, role, facts, ctx)
+    if progress.web() and not (llm.is_saved(prompt) and not progress.fresh()):
+        prompt += WEB_EXTRA
     out = llm.ask_json(prompt, trace=trace, stage="compose", budget_s=budget_s)
     if out is None:
         return None
@@ -104,4 +115,6 @@ def compose(question: str, role: str, facts: dict, ctx: dict, trace: dict, budge
             pass
     supported = bool(out.get("supported", True)) and not (value is None and not answer)
     return {"answer": answer, "value": value, "picked": picked, "supported": supported,
-            "decline": bool(out.get("decline")), "search": [str(s) for s in (out.get("search") or [])][:3]}
+            "decline": bool(out.get("decline")), "search": [str(s) for s in (out.get("search") or [])][:3],
+            "reasoning": str(out.get("reasoning") or "").strip()[:700],
+            "followups": [str(x).strip() for x in (out.get("followups") or []) if str(x).strip()][:3]}

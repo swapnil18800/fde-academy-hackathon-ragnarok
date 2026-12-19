@@ -441,6 +441,8 @@ def path_docs(question, user, p, b, facts, trace, debug, path, rewrite_ok=True):
     if out["value"] in ("yes", "no") and re.match(r"\s*(who|what|which|whom|how much|how many|when|where)\b", question, re.I):
         out["value"] = None  # a wh- question has no yes/no answer; the answer text carries it
     trace["picked"] = [c["cite"] for c in out["picked"]]
+    if out.get("followups") or out.get("reasoning"):
+        trace["next"] = {"reasoning": out.get("reasoning") or "", "followups": out.get("followups") or []}
     srcs = [c["cite"] for c in out["picked"]]
     if b or facts.get("garage"):
         srcs.append(db_source("claims", "policies") if b else db_source("garages"))

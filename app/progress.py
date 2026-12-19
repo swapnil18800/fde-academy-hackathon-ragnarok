@@ -10,12 +10,19 @@ import time
 _SINK = contextvars.ContextVar("progress_sink", default=None)
 _FRESH = contextvars.ContextVar("progress_fresh", default=False)
 _HISTORY = contextvars.ContextVar("progress_history", default=None)
+_WEB = contextvars.ContextVar("progress_web", default=False)
 
 
 def listen(sink, fresh: bool = False, history: list | None = None) -> None:
     _SINK.set(sink)
     _FRESH.set(bool(fresh))
     _HISTORY.set(history or None)
+    _WEB.set(True)
+
+
+def web() -> bool:
+    """True inside the web app, where answers also carry the model's reasoning and next questions."""
+    return _WEB.get()
 
 
 def history() -> list | None:

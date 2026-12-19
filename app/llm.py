@@ -45,6 +45,10 @@ def parse_json(text: str) -> dict | None:
     return None
 
 
+def is_saved(prompt: str) -> bool:
+    return _cache_path(prompt).exists()
+
+
 def ask_json(prompt: str, trace: dict | None = None, stage: str = "compose", max_tokens: int = 1400,
              budget_s: float | None = None) -> dict | None:
     """Return the model's JSON reply, or None when no model answered."""
@@ -77,7 +81,7 @@ def _try_chain(prompt, path, trace, stage, max_tokens, deadline):
     from openai import OpenAI
 
     models = chain()
-    if stage == "plan":  # the small rewrite call goes to the small models first, to save the large model's quota
+    if stage in ("plan", "insight"):  # the small rewrite call goes to the small models first, to save the large model's quota
         models = sorted(models, key=lambda m: 0 if "20b" in m[1] else 1 if "27b" in m[1] else 2)
     for base_url, model, key_env in models:
         key = os.environ.get(key_env, "")
@@ -91,6 +95,8 @@ def _try_chain(prompt, path, trace, stage, max_tokens, deadline):
             kwargs = dict(model=model, messages=[{"role": "user", "content": prompt}], max_tokens=max_tokens, temperature=0)
             if "gpt-oss" in model:
                 kwargs["extra_body"] = {"reasoning_effort": "low"}
+            elif "generativelanguage" in base_url:  # Gemini: thinking counts against the cap, so leave room
+                kwargs["max_tokens"] = max(max_tokens, 4000)
             elif "openrouter" in base_url:  # reasoning models there spend the token budget thinking unless told not to
                 kwargs["extra_body"] = {"reasoning": {"effort": "low", "exclude": True}}
                 kwargs["max_tokens"] = max(max_tokens, 4000)  # the cap counts thinking too; a short reply still ends early
