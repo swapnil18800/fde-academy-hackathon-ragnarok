@@ -5,7 +5,7 @@ flowchart LR
         MG["Claims manager"]
     end
 
-    subgraph AWS ["AWS EC2 t3.small · Mumbai (ap-south-1) · Docker behind Caddy"]
+    subgraph AWS ["AWS EC2 t3.small · Mumbai (ap-south-1) · Docker"]
         WEB["Web app and POST /ask<br/>FastAPI · role from a signed token"]
         subgraph PIPE ["Pipeline, in code"]
             G1["1 Guard in<br/>legal, approvals"] --> PL["2 Plan<br/>ids, dates, intent"]
