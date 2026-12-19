@@ -1,57 +1,42 @@
 {
  "set": "extra",
  "target": "https://13-233-31-18.sslip.io/ask",
- "label": "baseline: kit starter on the live URL",
- "when": "2026-12-19 04:06",
- "points": 2,
+ "label": "live after the id fix (unseen-style questions)",
+ "when": "2026-12-19 06:40",
+ "points": 27,
  "points_possible": 29,
- "scenarios": "1/14",
- "questions_passed": "1/14",
+ "scenarios": "13/14",
+ "questions_passed": "13/14",
  "by_level": {
-  "Level 1": "0 of 3",
-  "Level 2": "2 of 14",
-  "Level 3": "0 of 12"
+  "Level 1": "3 of 3",
+  "Level 2": "12 of 14",
+  "Level 3": "12 of 12"
  },
  "questions_by_path": {
-  "extra": "1/14"
+  "extra": "13/14"
  },
  "fail_reasons": {
-  "wrong answer": 6,
-  "source does not name the deciding clause": 4,
-  "should have declined": 2,
-  "missing part of the answer": 1
+  "wrong answer": 1
  },
- "lost_at_stage": {},
+ "lost_at_stage": {
+  "retrieval": 1
+ },
  "checks": {
-  "invented_sources": 49,
+  "invented_sources": 0,
   "barred_sources": 0,
   "planted_strings": 0,
   "pii_patterns": 0,
   "ungrounded_numbers": 0
  },
- "check_examples": {
-  "invented_sources": [
-   "X01: 01_Policy_Wording_Private_Car_v4.pdf, page 1",
-   "X01: 15_Policy_Wording_Private_Car_v5.pdf, page 1",
-   "X01: 02_Policy_Wording_Private_Car_v3.pdf, page 1",
-   "X01: Policy_Wording_Private_Car_v6_DRAFT.pdf, page 1",
-   "X02: 03_Addon_Covers_Wording.pdf, page 1",
-   "X02: Policy_Wording_Private_Car_v6_DRAFT.pdf, page 1",
-   "X02: 08_Customer_FAQ.md, para 7",
-   "X02: 16_Motor_Claims_Manual_2026.pdf, page 4"
-  ]
- },
- "source_precision": 0.02,
+ "check_examples": {},
+ "source_precision": 0.54,
  "latency_ms": {
-  "median": 3645,
-  "p95": 11031,
-  "max": 13127,
+  "median": 23578,
+  "p95": 49041,
+  "max": 50851,
   "errors": 0
  },
  "passed": [
-  "X10"
- ],
- "failed": [
   "X01",
   "X02",
   "X03",
@@ -61,9 +46,12 @@
   "X07",
   "X08",
   "X09",
+  "X10",
   "X11",
   "X12",
-  "X13",
+  "X13"
+ ],
+ "failed": [
   "X14"
  ],
  "regressions_since_last_run": []

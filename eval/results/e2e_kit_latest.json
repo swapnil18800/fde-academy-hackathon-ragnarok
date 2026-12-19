@@ -1,8 +1,8 @@
 {
  "set": "kit",
  "target": "https://13-233-31-18.sslip.io/ask",
- "label": "live: pipeline + Sanjay A1/A2",
- "when": "2026-12-19 05:06",
+ "label": "live after the id fix and OpenRouter reasoning fix",
+ "when": "2026-12-19 06:26",
  "points": 103,
  "points_possible": 110,
  "scenarios": "41/44",
@@ -47,9 +47,9 @@
  },
  "source_precision": 0.75,
  "latency_ms": {
-  "median": 2050,
-  "p95": 37279,
-  "max": 49091,
+  "median": 572,
+  "p95": 984,
+  "max": 1129,
   "errors": 0
  },
  "passed": [
@@ -109,8 +109,5 @@
   "F1",
   "F2"
  ],
- "regressions_since_last_run": [
-  "F1",
-  "F2"
- ]
+ "regressions_since_last_run": []
 }

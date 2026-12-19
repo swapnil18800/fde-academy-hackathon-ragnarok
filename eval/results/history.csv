@@ -6,3 +6,6 @@ when,set,target,label,points,possible,questions_passed,median_ms,errors
 2026-12-19 04:45,kit,http://127.0.0.1:8000/ask,v2 rerun with rate-limit waits,103,110,50/53,29,0
 2026-12-19 05:06,kit,https://13-233-31-18.sslip.io/ask,live: pipeline + Sanjay A1/A2,103,110,50/53,2050,0
 2026-12-19 06:20,kit,http://127.0.0.1:8011/ask,experiment: OpenRouter only (nemotron-3.5-super first); reasoning low; local,72,110,39/53,14183,2
+2026-12-19 06:26,kit,https://13-233-31-18.sslip.io/ask,live after the id fix and OpenRouter reasoning fix,103,110,50/53,572,0
+2026-12-19 06:33,kit,http://127.0.0.1:8011/ask,experiment: OpenRouter only (nemotron first); after the id fix; local,81,110,44/53,43,1
+2026-12-19 06:40,extra,https://13-233-31-18.sslip.io/ask,live after the id fix (unseen-style questions),27,29,13/14,23578,0

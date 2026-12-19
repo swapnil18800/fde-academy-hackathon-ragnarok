@@ -152,6 +152,7 @@ def guard_out(r: dict, role: str) -> dict:
 
 SPOKEN_CLAIM = re.compile(r"\bC\.?\s*L\.?[\s-]*((?:\d[\s-]*){8}\d)(?!\d)", re.I)  # last digit alone: keep the space after it
 SPOKEN_POLICY = re.compile(r"\bL\.?\s*S\.?[\s-]*P\.?\s*C\.?[\s-]*((?:\d[\s-]*){7}\d)(?!\d)", re.I)
+WORDING_VERSION = re.compile(r"\bwording\s+(?:version\s*|v)(\d+)\b|\b(?:version\s*|v)(\d+)\s+(?:of\s+the\s+)?(?:private\s+car\s+)?(?:policy\s+)?wording\b", re.I)
 SPOKEN_GARAGE = re.compile(r"\bgarage\s+G[\s-]*(\d{3})\b", re.I)
 
 
@@ -353,6 +354,9 @@ def path_docs(question, user, p, b, facts, trace, debug, path, rewrite_ok=True):
         facts["governing_wording_version"] = version
     elif facts.get("governing_wording_version") and path != "claimfile":
         version = facts["governing_wording_version"]
+    named = WORDING_VERSION.search(question)
+    if not version and named and (named.group(1) or named.group(2)) in rb.wordings:
+        version = named.group(1) or named.group(2)  # "under wording version 3": that wording decides, in force or not
     if version:
         facts["governing_wording_version"] = version
     claim_no = b["claim"]["claim_no"] if b else None
