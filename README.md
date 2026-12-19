@@ -64,7 +64,7 @@ Questions about status, counts, contacts, amounts and garages use no model. A do
 | **Every answer as a graph: the path taken, branches not taken** | **Executive: contacts masked** | **Monitoring: latency and model calls, live** |
 | ![graph](screenshots/08_executive_answer_with_process_graph.png) | ![masked](screenshots/10_executive_claim_contacts_masked.png) | ![monitoring](screenshots/15_monitoring_live_charts_and_log.png) |
 
-All nineteen, with captions, are in [screenshots/](screenshots/README.md).
+All twenty-three, with captions, are in [screenshots/](screenshots/README.md).
 
 ## Repository layout
 

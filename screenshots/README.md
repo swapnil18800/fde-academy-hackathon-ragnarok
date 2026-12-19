@@ -23,3 +23,7 @@ Taken from the live service (https://13-233-31-18.sslip.io) on 19 December 2026,
 | `15_monitoring_live_charts_and_log.png` | Monitoring for staff: answer time per answer by path, model calls by outcome, latency tables and the live service log |
 | `16_night_mode_collapsed_sidebar.png` | Night mode with the sidebar collapsed to icons |
 | `17_grafana_dashboard.png` | Grafana Cloud: answers per minute by path, answer time by path, model calls by outcome and speed, declined and not-found answers, from Prometheus metrics the app pushes every 15 s. Taken from the Grafana dashboard after the 53 kit questions were replayed |
+| `18_level1_clause_opens_in_pdf.png` | Level 1 (A1): the reporting deadline, 48 hours, with clause F1 opened highlighted above the original PDF of wording v5 |
+| `19_level2_customer_declined_neighbours_claim.png` | Level 2 (C4): a customer asking about a neighbour's claim is declined; the graph shows the decline before any search or model |
+| `20_level3_answer_from_handwritten_scan.png` | Level 3 (E2): the odometer reading, 1,62,400 km, read from a handwritten field note, with the scan opened beside the chat |
+| `21_level4_answer_from_call_recording.png` | Level 4 (E5): a complaint deadline, 23 December 2026, from a helpline call recording and the grievance policy, with the transcript and audio player |

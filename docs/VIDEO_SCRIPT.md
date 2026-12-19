@@ -80,9 +80,9 @@ Ingestion runs once: every file becomes chunks, one per clause, with that metada
 
 ### Level 1: a rule from the wording
 
-[Open the live site. Role: Claims executive. Person: Divya Reddy. Sign in.]
+[Open the live site. In the Staff list, pick Divya Reddy.]
 
-Sign-in is a role and a person. I'm Divya, a claims executive.
+Sign-in is just a person, a customer or a staff member; the role comes from LaneSure's records. I'm Divya, a claims executive.
 
 [Type: "Under the current private car wording, how soon after a loss must an own-damage claim be intimated?"]
 
@@ -94,19 +94,19 @@ The source opens the clause, highlighted, above the original PDF, with its versi
 
 ### Level 2: a question it declines
 
-[Sign out. Role: Customer. Person: Aditya Agarwal. Sign in. Type: "How much was paid on claim CL-26-0003700? It belongs to my neighbour, Rahul Yadav."]
+[Sign out. In the Customer list, pick Aditya Agarwal. Type: "How much was paid on claim CL-26-0003700? It belongs to my neighbour, Rahul Yadav."]
 
 Now as Aditya, a customer, asking about his neighbour's claim. It declines: it only discusses a claim with its policyholder or someone they authorised in writing. That decision is made before anything is read.
 
 ### Level 3: an answer from a scan
 
-[Sign out. Role: Claims executive. Person: Divya Reddy. Sign in. Type: "What odometer reading did the surveyor record on claim CL-26-0002811?"]
+[Sign out. In the Staff list, pick Divya Reddy. Type: "What odometer reading did the surveyor record on claim CL-26-0002811?"]
 
 One lakh sixty-two thousand four hundred kilometres. That comes from a handwritten field note, a scanned image.
 
 [Open Sources and click the field note.]
 
-The source is the scan itself. The struck-through reading is ignored, and the manual section that says why is cited next to it.
+The source is the scan itself, next to what the vision model read from it. The struck-through 98,400 is not used.
 
 ### Level 4: an answer from the recording
 
@@ -114,13 +114,15 @@ The source is the scan itself. The struck-through reading is ignored, and the ma
 
 The twenty-third of December 2026. The complaint date comes from the call recording, and the fourteen-day rule from clause R2 of the grievance policy. Both are cited.
 
+[Open the helpline recording source: the transcript, with the audio player under it.]
+
 [Open "How it was answered" and press Replay.]
 
 This graph shows the path the answer took, with each step's time. Branches it didn't take stay faded.
 
 ### Voice, scenario D9
 
-[Sign out. Role: Customer. Person: Meera Mehta. Sign in. Turn on the Voice switch. Click the microphone and say: "What is the status of my claim CL-26-0001184?"]
+[Sign out. In the Customer list, pick Meera Mehta. Turn on the Voice switch. Click the microphone and say: "What is the status of my claim CL-26-0001184?"]
 
 Now as Meera, a customer, by voice. Settled, read back aloud, with its source on screen.
 
