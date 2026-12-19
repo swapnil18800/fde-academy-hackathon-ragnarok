@@ -8,17 +8,17 @@ Reproduce: `.venv/bin/python -m app.ingest.verify`
 
 ## Coverage
 
-107 files in `kit/data/documents`. 104 read, 2 unreadable, 1 encrypted. 713 chunks indexed.
+107 files in `kit/data/documents`. 104 read, 2 unreadable, 1 encrypted. 729 chunks indexed (713 at the first audit; +16 from the round-2 grievance and FAQ split — see [Round 2](#round-2-track-a-changes)).
 
 | Modality | Files | Chunks | Reader | Status breakdown |
 |---|---|---|---|---|
-| Text PDF | 39 | 325 | PDF text layer (`pypdf`, clause splitter) | 311 in_force; 8 draft; 1 lapsed; 1 withdrawn; 1 proposed; 3 unreadable stubs |
+| Text PDF | 39 | 330 | PDF text layer (`pypdf`, clause splitter) | in_force; 8 draft; 1 lapsed; 1 withdrawn; 1 proposed; 3 unreadable stubs |
 | Scanned PDF | 5 | 5 | Vision model (Qwen 2.5-VL) | 4 in_force, 1 withdrawn |
 | Image | 2 | 2 | Vision model (Qwen 2.5-VL) | in_force |
 | Audio | 1 | 1 | Gemini 2.5 Flash-Lite transcription | in_force |
 | Excel | 3 | 154 | `openpyxl`, formulas evaluated | in_force |
 | Word | 2 | 24 | docx XML, tracked changes read | 12 in_force, 12 proposed |
-| Markdown | 54 | 62 | Split on the documents' own headings | 58 in_force, 4 archive |
+| Markdown | 54 | 73 | Headings; FAQ split one chunk per question | 69 in_force, 4 archive |
 | CSV | 1 | 140 | Encoding auto-detected | in_force |
 
 ## Key values verified (PLAN "Done when")
@@ -46,7 +46,7 @@ Reproduce: `.venv/bin/python -m app.ingest.verify`
 
 | File | Result | Reason |
 |---|---|---|
-| `22_Garage_Audit_G-114_Nov2026.pdf` | unreadable stub | Damaged PDF stream; nothing guessed (PLAN: never infer an unreadable doc's contents) |
+| `22_Garage_Audit_G-114_Nov2026.pdf` | unreadable stub | Truncated PDF; structure recovers but the text does not — see [Round 2](#round-2-track-a-changes). Nothing guessed |
 | `27_Fax_Inbox/fax_2026-12-11_0937.pdf` | unreadable stub | Vision model could not read it; nothing guessed |
 | `23_SIU_Case_Summaries_Nov2026.pdf` | restricted stub, `min_role=claims_manager` | Encrypted; see Open items |
 | `24_IT_Service_Desk_Export_Dec2026.csv` | read, not indexed | Not a rule document; deliberately excluded in `run.py` |
@@ -58,6 +58,41 @@ Two items from the handoff remain intentionally unbuilt. Both current behaviours
 1. **SIU password discovery / ingest (PLAN ING-6). Resolved at run time, 19 December 05:30.** The password is found in the data room (the IT service desk export) by `app/restricted.py` when the service starts. The file is opened in memory only: its text never goes into `index/chunks.jsonl` or the public repository, and its chunks keep `min_role=claims_manager`, one per claim. E7a (manager) passes and E7b (executive) is declined on the live URL.
 
 2. **Two-reader OCR gate (RapidOCR + vision).** PLAN ING-3 asks for a second OCR reader to produce `ocr_confidence`. Today one vision model reads each image and `ocr_confidence` is `null`, which PLAN explicitly permits ("no invented values"). All 7 scan/image values verify by hand and pass the retrieval eval, so this is robustness, not correctness. Building it needs `rapidocr_onnxruntime` installed (not currently present) and a re-run over the 7 chunks.
+
+## Round 2 (Track A) changes
+
+Four changes on branch `ret-round2-sanjay`, each measured by `eval/eval_retrieval.py` and `app/ingest/verify.py`.
+Gate: keep only if resolved recall at 5 does not drop and verify stays 29 of 29. **Both held: resolved recall
+at 5 = 28 of 33 throughout; verify 29 of 29.** Resolved recall at 8 rose 28 → 29.
+
+- **A1 — plural folding in the tokenizer (`app/retrieval/local.py`).** A plural word now also yields its singular
+  stem, so a query and a document that differ only in number match (clause N2 says "Tyres"; D2 asks about "tyre").
+  Resolved recall at 1 rose 18 → 19–20; raw recall at 1 rose 14 → 15. `-ss` words (class, loss) and ids are left alone.
+- **A2 — grievance policy and FAQ split (`app/ingest/parsers.py`).** The grievance policy is now R1–R4 as well as a
+  whole-document chunk (kept so a cross-rule question such as E5 still matches); the FAQ is one chunk per question
+  with its own locator (`Q: How long does settlement take?`). This lets an unseen complaint-timeline or settlement
+  question cite the single rule, not a whole page. +16 chunks. Recall at 5 unchanged; the FAQ's own NCB answer now
+  ranks just above the wording on D3 (the wording is still top-5), which is the intended "FAQ quoted against the
+  wording" behaviour.
+- **A3 — damaged G-114 audit: recovery attempted, text unrecoverable.** The file is a Skia/HeadlessChrome PDF,
+  **truncated** (no `xref`, no `trailer`, no `%%EOF`; 3 of 6 streams cut off mid-way). What was tried, in order:
+  1. `pypdf` — fails (no cross-reference table).
+  2. `pdfminer.six` and `pdfplumber` directly — fail (`PSEOF`, unexpected end of file).
+  3. **`pikepdf`/qpdf structural repair — succeeds**: rebuilds the xref and opens 2 pages.
+  4. Text extraction from the repaired copy — yields only `(cid:0)` glyph codes and offset-garbled letters.
+
+  The file carries **zero ToUnicode CMaps** and its CID fonts are truncated, so the glyph ids cannot be mapped to
+  characters. The text is physically present but unrecoverable as readable text. The salvage path now runs the qpdf
+  repair and keeps extracted text only if it reads as prose (`_looks_like_prose`); for this file it does not, so the
+  file stays an `unreadable` stub with **nothing guessed**. `pikepdf` added to `app/ingest/requirements.txt`
+  (laptop-only; it does not go in the container).
+- **A4 — `DECISIONS.md`** now records three retrieval decisions with numbers: hybrid search over BM25 alone
+  (20 → 26 of 33), the cross-encoder reranker rejected (26 → 24), and the linked list kept apart (30 of 33 when counted).
+
+Note on the index build: the committed model cache (`index/media`) is keyed by rendered-image hash and does not
+hit on this machine's `pypdfium2`, so a full offline re-ingest would re-read the scans and spend vision credits.
+Track A spends none, so A2/A3's index change was produced by regenerating only the born-digital files affected
+(grievance, both FAQs, the G-114 stub) and merging them into the committed index; every media chunk is byte-identical.
 
 ## Retrieval note (context, not ingestion)
 

@@ -9,3 +9,4 @@ cryptography
 fastembed
 # optional local fallback for audio when no OpenRouter audio model answers
 # faster-whisper
+pikepdf  # qpdf-backed structural repair for damaged PDFs (ING-6, laptop only)

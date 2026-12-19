@@ -58,14 +58,29 @@ ID_PATTERNS = [
 TOKEN = re.compile(r"[a-z0-9]+(?:[./-][a-z0-9]+)*")
 
 
+def _singular(t: str) -> str | None:
+    """A trailing-plural word mapped to its stem, so 'tyre' and 'tyres' meet (D2). Only plain alphabetic
+    words of four or more letters; ids, numbers and 'ss' words (class, loss) are left alone. One rule, no
+    dictionary: '-ies' to '-y', else drop a final '-s'."""
+    if not t.isalpha() or len(t) < 4 or not t.endswith("s") or t.endswith("ss"):
+        return None
+    stem = t[:-3] + "y" if t.endswith("ies") and len(t) > 4 else t[:-1]
+    return stem if stem != t else None
+
+
 def tokenize(text: str) -> list[str]:
-    """Lower-case words; keeps ids such as c4a, e-07, 7.3 and ls/cl/2026/43 whole, and adds their parts."""
+    """Lower-case words; keeps ids such as c4a, e-07, 7.3 and ls/cl/2026/43 whole, and adds their parts.
+    A plural word also yields its singular stem, so a query and a document that differ only in number match."""
     out = []
     for t in TOKEN.findall(text.lower()):
         out.append(t)
         parts = re.split(r"[./-]", t)
         if len(parts) > 1:
             out.extend(p for p in parts if p)
+        for p in ([t] if len(parts) == 1 else parts):
+            s = _singular(p)
+            if s:
+                out.append(s)
     return out
 
 

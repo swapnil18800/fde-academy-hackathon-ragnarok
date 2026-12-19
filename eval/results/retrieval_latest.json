@@ -1,14 +1,14 @@
 {
  "mode": "bm25+dense+exact",
- "chunks": 713,
+ "chunks": 729,
  "recall": {
   "raw": {
    "hops": 33,
-   "mrr": 0.518,
+   "mrr": 0.533,
    "recall@1": 14,
    "recall@3": 21,
    "recall@5": 22,
-   "recall@8": 22,
+   "recall@8": 23,
    "recall@5_by_path": {
     "claimfile": "4/5",
     "claimfile+docs": "4/7",
@@ -39,11 +39,11 @@
   },
   "resolved": {
    "hops": 33,
-   "mrr": 0.672,
-   "recall@1": 18,
+   "mrr": 0.702,
+   "recall@1": 19,
    "recall@3": 26,
    "recall@5": 28,
-   "recall@8": 28,
+   "recall@8": 29,
    "recall@5_by_path": {
     "claimfile": "5/5",
     "claimfile+docs": "6/7",

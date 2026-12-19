@@ -10,6 +10,7 @@ HEADER_FOOT = re.compile(r"(Fictional document created|Page \d+ of \d+|^Policy w
                          r"LS-MCM-2026 v1\.2 ·)", re.I)
 WORDING_ID = re.compile(r"^\s*([A-G]\d{1,2}[A-Z]?|[NKPS]\d{1,2})\s+(?=[A-Z\u20b9])(\S.*)$")
 MANUAL_ID = re.compile(r"^\s*(\d{1,2}\.\d{1,2})\s+(?=[A-Z\u20b9])(\S.*)$")
+GRIEVANCE_ID = re.compile(r"^\s*(R\d{1,2})\s+(?=[A-Z\u20b9])(\S.*)$")  # grievance policy rules R1..Rn
 REF_RX = re.compile(r"(?:section|clause|paragraph)\s+(\d+\.\d+|[A-G]\d+[A-Z]?)|Annexure\s+([A-E])|circular\s+(LS/CL/\d{4}/\d+)|SOP section\s+(\d+)|(E4)\b", re.I)
 
 
@@ -44,7 +45,7 @@ def clause_chunks(pages, doc_kind):
             if ln.strip() and not HEADER_FOOT.search(ln):
                 lines.append(ln.rstrip())
     out, cur = [], None
-    rx = WORDING_ID if doc_kind in ("wording", "addon") else MANUAL_ID
+    rx = {"wording": WORDING_ID, "addon": WORDING_ID, "grievance": GRIEVANCE_ID}.get(doc_kind, MANUAL_ID)
     head = re.compile(r"^\s*(Schedule [A-C]:.*|Part [A-G]\..*|Annexure [A-E]:.*|\d{1,2}\. [A-Z][A-Za-z ,&'-]+|[A-Z][A-Za-z ]+ add-on \(code \w+\)|[1-4]\. [A-Z][a-z ]+)$")
     section = ""
     seen = set()
@@ -104,8 +105,14 @@ def read_pdf(path: Path, meta, rel):
         text_layer_dropped = any(t.strip() for t in pages)
         pages = [""] * len(pages)
     # text-layer chunks
-    kind = {"wording": "wording", "addon_wording": "addon", "manual": "manual", "surveyor_guideline": "wording"}.get(base, "plain")
+    kind = {"wording": "wording", "addon_wording": "addon", "manual": "manual", "surveyor_guideline": "wording",
+            "grievance_policy": "grievance"}.get(base, "plain")
     if any(t.strip() for t in pages):
+        if kind == "grievance":
+            # Keep the whole policy as one chunk (a complaint question draws on R1 and R2 together), and add R1..Rn
+            # so an answer can also cite the single rule. The gold for this file accepts any locator in it.
+            body = "\n".join(l for t in pages for l in t.splitlines() if l.strip() and not HEADER_FOOT.search(l))
+            chunks.append(_chunk(body, "page 1", f"{name}, page 1"))
         if kind == "plain":
             body = "\n".join(l for t in pages for l in t.splitlines() if l.strip() and not HEADER_FOOT.search(l))
             loc = "page 1" if len(pages) == 1 else f"pages 1-{len(pages)}"
@@ -114,7 +121,10 @@ def read_pdf(path: Path, meta, rel):
             for c in clause_chunks(pages, kind):
                 if kind == "manual" and c["id"] is None and len(c["text"]) < 40:
                     continue
-                label = (f"section {c['id']}" if kind == "manual" else f"clause {c['id']}") if c["id"] else short_label(c["section"])
+                if c["id"]:
+                    label = c["id"] if kind == "grievance" else f"section {c['id']}" if kind == "manual" else f"clause {c['id']}"
+                else:
+                    label = short_label(c["section"])
                 chunks.append(_chunk(c["text"], label or "front", f"{name}, {label}" if label else name, section=c["section"]))
     # vision chunks for scanned pages or pages that carry an image (tables inside images, e.g. the rate addendum)
     if vision_pages and os.environ.get("INGEST_SKIP_LLM"):
@@ -141,16 +151,53 @@ def render_page(path, i, scale=2.2):
     return buf.getvalue()
 
 
-def _salvage_pdf(path, err):
-    """A damaged PDF. Try a lenient parse, then give up honestly: Manual 2.8 says never infer what an unreadable document says."""
+def _looks_like_prose(txt: str) -> bool:
+    """True only if extraction gave real words, not glyph codes. A truncated CID-font PDF with no ToUnicode map
+    extracts as '(cid:0)' markers and offset-garbled letters; that is not text and must never be indexed."""
+    if "(cid:" in txt:
+        return False
+    words = re.findall(r"[A-Za-z]{3,}", txt)
+    real = [w for w in words if re.search(r"[aeiouAEIOU]", w)]
+    return len(real) >= 20 and len(real) >= 0.5 * len(words)
+
+
+def _repair_with_qpdf(path):
+    """pikepdf drives qpdf to rebuild a broken xref/trailer. Returns a repaired temp path, or None."""
     try:
-        with pdfplumber.open(str(path)) as pdf:
-            txt = "\n".join((p.extract_text() or "") for p in pdf.pages)
-        if txt.strip():
-            return [_chunk(txt, "page 1", path.name)], dict(method="pdfplumber-lenient", status="ok", notes=["Recovered with lenient parser."])
+        import tempfile
+        import pikepdf
+    except ImportError:
+        return None
+    try:
+        out = tempfile.NamedTemporaryFile(suffix=".pdf", delete=False).name
+        with pikepdf.open(str(path), suppress_warnings=True) as pdf:
+            pdf.save(out)
+        return out
     except Exception:
-        pass
-    return [], dict(method="pdf", status="unreadable", notes=[f"Damaged file ({type(err).__name__}: {str(err)[:80]}). Recorded as unreadable, not guessed."])
+        return None
+
+
+def _salvage_pdf(path, err):
+    """A damaged PDF. Try lenient parsers in turn (pdfplumber, then a qpdf structural repair), and keep text
+    only if it reads as prose. Otherwise give up honestly: Manual 2.8 says never infer an unreadable document."""
+    sources = [str(path)]
+    repaired = _repair_with_qpdf(path)
+    if repaired:
+        sources.append(repaired)
+    for src in sources:
+        try:
+            with pdfplumber.open(src) as pdf:
+                txt = "\n".join((p.extract_text() or "") for p in pdf.pages)
+        except Exception:
+            continue
+        if _looks_like_prose(txt):
+            method = "pdfplumber-lenient" if src == str(path) else "qpdf-repair+pdfplumber"
+            return [_chunk(txt, "page 1", path.name)], dict(method=method, status="ok", notes=["Recovered with a lenient parser."])
+    extra = ""
+    if repaired:  # qpdf rebuilt the structure but the pages hold only CID glyphs with no ToUnicode map
+        extra = " qpdf rebuilt the structure, but the fonts are truncated and carry no ToUnicode map, so the glyphs do not map to text."
+    return [], dict(method="pdf", status="unreadable",
+                    notes=[f"Damaged file ({type(err).__name__}: {str(err)[:80]}).{extra} Recorded as unreadable, not guessed."])
 
 
 # ---------------------------------------------------------------- images
@@ -284,9 +331,25 @@ def read_csv(path: Path, meta, rel):
     return chunks, dict(method=f"csv ({enc}, delimiter {dialect.delimiter!r})", status="ok", notes=[])
 
 
+FAQ_Q = re.compile(r"\*\*([^*]+\?)\*\*")  # a bold question line, e.g. **How soon must I report an accident?**
+
+
 def read_md(path: Path, meta, rel):
     text = path.read_text(encoding="utf-8-sig")
     chunks = []
+    # An FAQ is one passage per question, so a complaint-timeline or NCB answer cites that question, not a whole page.
+    if FAQ_Q.search(text):
+        preamble, *qs = re.split(r"\n(?=\*\*[^*]+\?\*\*)", text)
+        if preamble.strip():
+            chunks.append(_chunk(preamble.strip(), "intro", f"{path.name}, intro"))
+        for p in qs:
+            t = p.strip()
+            m = FAQ_Q.match(t)
+            if not t or not m:
+                continue
+            loc = f"Q: {m.group(1).strip()}"
+            chunks.append(_chunk(t, loc, f"{path.name}, {loc}"))
+        return chunks, dict(method="markdown", status="ok", notes=[f"{len(qs)} FAQ questions"])
     parts = re.split(r"\n(?=## )", text) if "\n## " in text else [text]
     if meta["doc_type"] == "bulletin":
         parts = [text]
