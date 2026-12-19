@@ -111,6 +111,7 @@ def generation(stage: str, model: str, prompt: str, reply, start: float, outcome
     now = time.time()
     ms = round((now - start) * 1000)
     MODELS.append((now, model, stage, outcome, ms))
+    _gf_record("model", ms / 1000, {"model": model, "stage": stage, "outcome": outcome})
     run = _RUN.get()
     if run is not None:
         run.gens.append({"stage": stage, "model": model, "prompt": prompt, "reply": reply, "start": start, "end": now,
@@ -129,6 +130,8 @@ def end(run: Run, result: dict | None, error: str | None = None) -> None:
     refused = bool((result or {}).get("refused"))
     value = (result or {}).get("value")
     ANSWERS.append((now, path, run.channel, ms, refused, value == "not_found"))
+    _gf_record("answer", ms / 1000, {"path": path, "channel": run.channel, "refused": str(refused).lower(),
+                                     "not_found": str(value == "not_found").lower()})
     fails = sum(1 for g in run.gens if g["outcome"] == "fail")
     level = "error" if error else "warn" if ms > 45000 or (fails and not refused and value in (None, "not_found")) else "info"
     _line(f"{run.tag()} DONE   path={path} {ms / 1000:.1f}s refused={refused} value={_short(value)} "
@@ -177,6 +180,7 @@ def summary(window_s: float = 3600) -> dict:
         "model_series": [[round(m[0] * 1000), m[1], m[2], m[3], m[4]] for m in mods[-600:]],
         "langfuse": {"on": bool(_LF.get("on")), "project_url": (f"{_LF['base']}/project/{_LF['project_id']}/traces" if _LF.get("project_id") else None),
                      "sent": _LF.get("sent", 0), "errors": _LF.get("errors", 0)},
+        "grafana": {"on": bool(_GF.get("on")), "errors": _GF.get("errors", 0)},
     }
 
 
@@ -210,6 +214,53 @@ def prometheus_text() -> str:
             f'clausewise_langfuse_batches_total{{result="sent"}} {_LF.get("sent", 0)}',
             f'clausewise_langfuse_batches_total{{result="error"}} {_LF.get("errors", 0)}']
     return "\n".join(out) + "\n"
+
+
+# ---------------- Grafana Cloud (Prometheus over OTLP) ----------------
+
+_GF: dict = {}
+
+
+def _gf_record(kind: str, seconds: float, attrs: dict) -> None:
+    """Push one sample to Grafana Cloud; does nothing when it is not configured."""
+    if not _GF.get("on"):
+        return
+    try:
+        _GF[kind + "_hist"].record(seconds, attrs)
+        _GF[kind + "_count"].add(1, attrs)
+    except Exception:  # noqa: BLE001  metrics must never break an answer
+        _GF["errors"] = _GF.get("errors", 0) + 1
+
+
+def _grafana_start() -> None:
+    base = os.environ.get("GRAFANA_OTLP_ENDPOINT", "").strip('"').rstrip("/")
+    inst, token = os.environ.get("GRAFANA_INSTANCE_ID", "").strip('"'), os.environ.get("GRAFANA_OTLP_TOKEN", "").strip('"')
+    if not (base and inst and token) or os.environ.get("LLM_MOCK") or _GF.get("on"):
+        _line("grafana: metrics push off" + (" (no keys)" if not (base and inst and token) else ""))
+        return
+    try:
+        from opentelemetry.exporter.otlp.proto.http.metric_exporter import OTLPMetricExporter
+        from opentelemetry.sdk.metrics import MeterProvider
+        from opentelemetry.sdk.metrics.export import PeriodicExportingMetricReader
+        from opentelemetry.sdk.metrics.view import ExplicitBucketHistogramAggregation, View
+        from opentelemetry.sdk.resources import Resource
+    except ImportError:
+        _line("grafana: metrics push off (opentelemetry-sdk not installed)", "warn")
+        return
+    auth = base64.b64encode(f"{inst}:{token}".encode()).decode()
+    exporter = OTLPMetricExporter(endpoint=base + "/v1/metrics", headers={"Authorization": "Basic " + auth}, timeout=20)
+    reader = PeriodicExportingMetricReader(exporter, export_interval_millis=15000)
+    buckets = View(instrument_type=None, instrument_name="clausewise_*_seconds",
+                   aggregation=ExplicitBucketHistogramAggregation(list(_BUCKETS)))
+    provider = MeterProvider(resource=Resource.create({"service.name": "clausewise", "deployment.environment": os.environ.get("SITE_HOST", "local")}),
+                             metric_readers=[reader], views=[buckets])
+    meter = provider.get_meter("clausewise")
+    _GF.update(on=True, provider=provider,
+               answer_hist=meter.create_histogram("clausewise_answer_seconds", unit="s", description="Time to answer one question"),
+               answer_count=meter.create_counter("clausewise_answers", description="Answers given"),
+               model_hist=meter.create_histogram("clausewise_model_call_seconds", unit="s", description="One model attempt"),
+               model_count=meter.create_counter("clausewise_model_calls", description="Model attempts"))
+    _line(f"grafana: metrics push on, every 15 s to {base}")
 
 
 # ---------------- Langfuse ----------------
@@ -305,13 +356,17 @@ def _project_lookup():
 
 
 def start() -> None:
-    """Called once at start-up: logging format, and the Langfuse sender if keys are set."""
+    """Called once at start-up: logging format, the Grafana metrics push and the Langfuse sender, each if keys are set."""
     if not log.handlers:
         h = logging.StreamHandler()
         h.setFormatter(logging.Formatter("%(message)s"))
         log.addHandler(h)
         log.setLevel(logging.INFO)
         log.propagate = False
+    try:
+        _grafana_start()
+    except Exception as e:  # noqa: BLE001
+        _line(f"grafana: metrics push off ({type(e).__name__}: {str(e)[:80]})", "warn")
     pk, sk = os.environ.get("LANGFUSE_PUBLIC_KEY", "").strip('"'), os.environ.get("LANGFUSE_SECRET_KEY", "").strip('"')
     base = (os.environ.get("LANGFUSE_BASE_URL") or os.environ.get("LANGFUSE_HOST") or "").strip('"').rstrip("/")
     if pk and sk and base and not os.environ.get("LLM_MOCK") and not _LF.get("on"):

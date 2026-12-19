@@ -1,0 +1,90 @@
+{
+  "title": "Clausewise",
+  "uid": "clausewise",
+  "tags": ["clausewise"],
+  "timezone": "browser",
+  "refresh": "30s",
+  "time": { "from": "now-3h", "to": "now" },
+  "schemaVersion": 39,
+  "templating": {
+    "list": [
+      {
+        "name": "ds",
+        "label": "Prometheus",
+        "type": "datasource",
+        "query": "prometheus",
+        "current": {}
+      }
+    ]
+  },
+  "panels": [
+    {
+      "type": "stat", "title": "Answers, last hour", "gridPos": { "x": 0, "y": 0, "w": 6, "h": 4 },
+      "datasource": { "type": "prometheus", "uid": "${ds}" },
+      "targets": [{ "refId": "A", "expr": "sum(increase(clausewise_answers_total{job=\"clausewise\"}[1h]))" }],
+      "options": { "reduceOptions": { "calcs": ["lastNotNull"] }, "colorMode": "none" },
+      "fieldConfig": { "defaults": { "decimals": 0 } }
+    },
+    {
+      "type": "stat", "title": "Median answer time", "gridPos": { "x": 6, "y": 0, "w": 6, "h": 4 },
+      "datasource": { "type": "prometheus", "uid": "${ds}" },
+      "targets": [{ "refId": "A", "expr": "histogram_quantile(0.5, sum by (le) (rate(clausewise_answer_seconds_bucket{job=\"clausewise\"}[1h])))" }],
+      "options": { "reduceOptions": { "calcs": ["lastNotNull"] }, "colorMode": "none" },
+      "fieldConfig": { "defaults": { "unit": "s", "decimals": 1 } }
+    },
+    {
+      "type": "stat", "title": "95th percentile answer time", "gridPos": { "x": 12, "y": 0, "w": 6, "h": 4 },
+      "datasource": { "type": "prometheus", "uid": "${ds}" },
+      "targets": [{ "refId": "A", "expr": "histogram_quantile(0.95, sum by (le) (rate(clausewise_answer_seconds_bucket{job=\"clausewise\"}[1h])))" }],
+      "options": { "reduceOptions": { "calcs": ["lastNotNull"] }, "colorMode": "none" },
+      "fieldConfig": { "defaults": { "unit": "s", "decimals": 1 } }
+    },
+    {
+      "type": "stat", "title": "Model calls failed, last hour", "gridPos": { "x": 18, "y": 0, "w": 6, "h": 4 },
+      "datasource": { "type": "prometheus", "uid": "${ds}" },
+      "targets": [{ "refId": "A", "expr": "sum(increase(clausewise_model_calls_total{job=\"clausewise\",outcome=\"fail\"}[1h])) / sum(increase(clausewise_model_calls_total{job=\"clausewise\"}[1h]))" }],
+      "options": { "reduceOptions": { "calcs": ["lastNotNull"] }, "colorMode": "none" },
+      "fieldConfig": { "defaults": { "unit": "percentunit", "decimals": 0 } }
+    },
+    {
+      "type": "timeseries", "title": "Answers per minute, by path", "gridPos": { "x": 0, "y": 4, "w": 12, "h": 8 },
+      "datasource": { "type": "prometheus", "uid": "${ds}" },
+      "targets": [{ "refId": "A", "expr": "sum by (path) (rate(clausewise_answers_total{job=\"clausewise\"}[5m])) * 60", "legendFormat": "{{path}}" }],
+      "fieldConfig": { "defaults": { "unit": "short", "custom": { "drawStyle": "bars", "stacking": { "mode": "normal" }, "fillOpacity": 80 } } }
+    },
+    {
+      "type": "timeseries", "title": "Answer time by path, 95th percentile", "gridPos": { "x": 12, "y": 4, "w": 12, "h": 8 },
+      "datasource": { "type": "prometheus", "uid": "${ds}" },
+      "targets": [{ "refId": "A", "expr": "histogram_quantile(0.95, sum by (le, path) (rate(clausewise_answer_seconds_bucket{job=\"clausewise\"}[5m])))", "legendFormat": "{{path}}" }],
+      "fieldConfig": { "defaults": { "unit": "s" } }
+    },
+    {
+      "type": "timeseries", "title": "Model calls per minute, by outcome", "gridPos": { "x": 0, "y": 12, "w": 12, "h": 8 },
+      "datasource": { "type": "prometheus", "uid": "${ds}" },
+      "targets": [{ "refId": "A", "expr": "sum by (outcome) (rate(clausewise_model_calls_total{job=\"clausewise\"}[5m])) * 60", "legendFormat": "{{outcome}}" }],
+      "fieldConfig": {
+        "defaults": { "unit": "short", "custom": { "drawStyle": "bars", "stacking": { "mode": "normal" }, "fillOpacity": 80 } },
+        "overrides": [
+          { "matcher": { "id": "byName", "options": "ok" }, "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "green" } }] },
+          { "matcher": { "id": "byName", "options": "cached" }, "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "blue" } }] },
+          { "matcher": { "id": "byName", "options": "fail" }, "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "red" } }] }
+        ]
+      }
+    },
+    {
+      "type": "timeseries", "title": "Model call time by model, median of successful calls", "gridPos": { "x": 12, "y": 12, "w": 12, "h": 8 },
+      "datasource": { "type": "prometheus", "uid": "${ds}" },
+      "targets": [{ "refId": "A", "expr": "histogram_quantile(0.5, sum by (le, model) (rate(clausewise_model_call_seconds_bucket{job=\"clausewise\",outcome=\"ok\"}[5m])))", "legendFormat": "{{model}}" }],
+      "fieldConfig": { "defaults": { "unit": "s" } }
+    },
+    {
+      "type": "timeseries", "title": "Declined and not-found answers per minute", "gridPos": { "x": 0, "y": 20, "w": 24, "h": 7 },
+      "datasource": { "type": "prometheus", "uid": "${ds}" },
+      "targets": [
+        { "refId": "A", "expr": "sum(rate(clausewise_answers_total{job=\"clausewise\",refused=\"true\"}[5m])) * 60", "legendFormat": "declined" },
+        { "refId": "B", "expr": "sum(rate(clausewise_answers_total{job=\"clausewise\",not_found=\"true\"}[5m])) * 60", "legendFormat": "not in the documents" }
+      ],
+      "fieldConfig": { "defaults": { "unit": "short" } }
+    }
+  ]
+}

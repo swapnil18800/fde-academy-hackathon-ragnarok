@@ -110,7 +110,7 @@ Our own evals, with the reasons for every lost point: `bash eval/run.sh http://1
 
 ## Observability: what happened on every answer
 
-Links: [Monitoring view](https://13-233-31-18.sslip.io) (sign in as any staff member, then Monitoring) · [Langfuse traces](https://us.cloud.langfuse.com/project/cmxtrqftw04b5ad0djywk83tv/traces) (team members of the Langfuse project) · [Prometheus metrics](https://13-233-31-18.sslip.io/metrics)
+Links: [Monitoring view](https://13-233-31-18.sslip.io) (sign in as any staff member, then Monitoring) · [Langfuse traces](https://us.cloud.langfuse.com/project/cmxtrqftw04b5ad0djywk83tv/traces) (team members of the Langfuse project) · [Prometheus metrics](https://13-233-31-18.sslip.io/metrics) · [Grafana dashboard](https://playfulplatypus3368.grafana.net/d/clausewise/clausewise) (team members of the Grafana Cloud stack)
 
 | Where | What you see |
 |---|---|
@@ -118,6 +118,7 @@ Links: [Monitoring view](https://13-233-31-18.sslip.io) (sign in as any staff me
 | **Web app, Monitoring (staff)** | Answers and median and 95th-percentile time in the last hour, by path and by model; failed and saved-reply model calls; the service log streamed live, with filter and pause. |
 | **Langfuse** | One trace per answer, sent with OpenTelemetry: each stage as a span, each model call as a generation with its prompt, reply, latency and outcome, tagged by channel, path and role, grouped by conversation. |
 | **`/metrics`** | Prometheus histograms `clausewise_answer_seconds{path,channel}` and `clausewise_model_call_seconds{model,stage,outcome}`, ready for a Prometheus or Grafana Cloud scraper. |
+| **Grafana Cloud** | The same answer and model-call numbers pushed every 15 s over OpenTelemetry into Grafana Cloud's Prometheus, with counters for answers and model calls. The dashboard, [deploy/grafana_dashboard.json](deploy/grafana_dashboard.json), shows answers per minute by path, answer time by path, model calls by outcome, model speed, and declined and not-found answers. Off when the `GRAFANA_*` settings are empty. |
 | **Server** | `docker logs -f ragnarok` prints the same lines as the Monitoring view: `ASK`, one line per stage, one per model call, and `DONE` with path, time, value, sources and failures. |
 
 ## When a model is not available
@@ -153,7 +154,7 @@ The details are in [EVALUATION.md](EVALUATION.md), the product brief in [PRD.md]
 ## Built with
 
 - **Models, free tiers only:** Google Gemini (`gemini-flash-lite-latest` first, the most reliable tonight at about 1 s, then `gemini-flash-latest`), Groq (`openai/gpt-oss-20b`, `openai/gpt-oss-120b`, `qwen/qwen3.8-27b`, and `whisper-large-v3-turbo` for speech) and OpenRouter free models as fallbacks. For reading scans and photos during ingestion: Qwen 2.5-VL 72B; for the recording: a Gemini 2.5 Flash model.
-- **Observability:** Langfuse Cloud (OpenTelemetry), Prometheus text format.
+- **Observability:** Langfuse Cloud (OpenTelemetry), Prometheus text format, Grafana Cloud (Prometheus metrics over OpenTelemetry).
 - **Libraries:** FastAPI, uvicorn, opentelemetry-sdk, pypdf (with `cryptography` for the protected file), rank-bm25, fastembed (`BAAI/bge-small-en-v1.5`), numpy, openpyxl, the OpenAI client.
 - **Cloud:** AWS EC2 (t3.small, Mumbai) running Docker behind Caddy; GitHub Actions deploys over OIDC and SSM after the tests and the retrieval eval pass. Supabase held a shared copy of the index during the build only; the service does not use it.
 - **AI coding tools:** Claude Code. Every change it made was reviewed; the planted instructions in the kit were reported, not followed ([AGENTS.md](AGENTS.md)).
