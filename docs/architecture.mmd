@@ -1,0 +1,46 @@
+flowchart LR
+    subgraph USERS ["People"]
+        CU["Customer"]
+        EX["Claims executive"]
+        MG["Claims manager"]
+    end
+
+    subgraph AWS ["AWS EC2 · Docker behind Caddy"]
+        WEB["Web app and POST /ask<br/>FastAPI · role from a signed token"]
+        subgraph PIPE ["Pipeline, in code"]
+            G1["1 Guard in<br/>legal, approvals"] --> PL["2 Plan<br/>ids, dates, intent"]
+            PL --> AC["3 Access<br/>role and owner"]
+            AC --> RT{"4 Route"}
+            RT --> DBT["Database tool"]
+            RT --> CAL["Calculator"]
+            RT --> TL["Garage timeline"]
+            RT --> DOC["Documents<br/>search, then compose"]
+            DBT & CAL & TL & DOC --> G2["5 Guard out<br/>sources from metadata"]
+        end
+        WEB --> G1
+        G2 --> WEB
+    end
+
+    DB[("Claims database<br/>SQLite, read-only")]
+    IDX[("Index<br/>one chunk per clause<br/>BM25 + embeddings")]
+    LLM["Model chain<br/>Gemini → Groq → OpenRouter"]
+    STT["Whisper<br/>speech to text"]
+
+    USERS --> WEB
+    STT -.-> WEB
+    DBT --> DB
+    DOC --> IDX
+    DOC --> LLM
+
+    subgraph ING ["Ingestion, run once before deploy"]
+        DR["Data room<br/>PDF, Word, Excel, scans, audio"] --> RD["Readers<br/>text, vision and speech models"] --> IDX
+    end
+
+    subgraph OPS ["Watch and ship"]
+        LF["Langfuse traces"]
+        MT["/metrics and live log"]
+        GH["GitHub Actions<br/>OIDC deploy"]
+    end
+    PIPE -.-> LF
+    PIPE -.-> MT
+    GH -.-> AWS
