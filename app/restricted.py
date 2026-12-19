@@ -1,4 +1,4 @@
-"""Protected files: opened in memory at start-up, never written to disk or to the index (PLAN.md, SIU decision).
+"""Protected files: opened in memory at start-up, never written to disk or to the index (docs/PLAN.md, SIU decision).
 
 A password-protected PDF arrives as an "unreadable" stub. The data room's own records may say where its password
 was issued (an IT service desk export does). Candidate strings quoted after the word "password" in text files are

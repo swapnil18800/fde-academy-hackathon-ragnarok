@@ -4,7 +4,7 @@ not in force. Search itself is app/retrieval/local.py; this module asks it sever
 - Several queries, merged by reciprocal rank fusion: the question, the question with the claim's facts, and the
   question with each claim-file document's text (a field note that says "high use" finds the high-use rule).
 - Linked chunks: sections a hit names, sections that name the hit, and definitions of terms it uses. They are
-  appended, never mixed into the ranking (measured in PLAN_ACCURACY.md: mixing lowers recall).
+  appended, never mixed into the ranking (measured in docs/PLAN_ACCURACY.md: mixing lowers recall).
 - Access is unchanged: every chunk passes the same role, claim and insurer filter as search results.
 """
 from __future__ import annotations

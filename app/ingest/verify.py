@@ -53,7 +53,7 @@ check("SIU chunks exist and are all manager-only", bool(siu_ch) and all(c["min_r
 check("SIU content ingested per case" if C.SIU_PASSWORD else "SIU left as an unreadable stub (no SIU_PDF_PASSWORD set; fine)",
       (siu.get("read_status") == "ok" and all(c["claim_no"] for c in siu_ch)) if C.SIU_PASSWORD else siu.get("read_status") == "restricted")
 
-# ---- the chunk contract (PLAN.md 3.1) and the locators retrieval relies on (RETRIEVAL.md section 6)
+# ---- the chunk contract (docs/PLAN.md 3.1) and the locators retrieval relies on (docs/RETRIEVAL.md section 6)
 FIELDS = ["chunk_id", "sha256", "file", "locator", "text", "modality", "doc_type", "version", "doc_number", "issued_on",
           "effective_from", "effective_to", "status", "authority", "region", "cause", "insurer", "min_role", "claim_no",
           "refs", "supersedes", "ocr_confidence"]

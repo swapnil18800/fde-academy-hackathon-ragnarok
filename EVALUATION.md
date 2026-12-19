@@ -1,6 +1,6 @@
 # Evaluation
 
-Updated 05:10 IST, 19 December 2026. Numbers below are from `eval/results/`; every run is appended to `eval/results/history.csv`. The plan that follows from them is `PLAN_ACCURACY.md`.
+Updated 05:10 IST, 19 December 2026. Numbers below are from `eval/results/`; every run is appended to `eval/results/history.csv`. The plan that follows from them is `docs/PLAN_ACCURACY.md`.
 
 ## Scorecard
 

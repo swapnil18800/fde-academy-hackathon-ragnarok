@@ -1,6 +1,6 @@
 """python -m app.ingest.embed   Builds index/embeddings.npy (float32, L2-normalised) and index/embed_index.json for every chunk.
 
-Default backend: fastembed with BAAI/bge-small-en-v1.5 (384 dimensions), as PLAN.md section 2 fixes. It runs locally,
+Default backend: fastembed with BAAI/bge-small-en-v1.5 (384 dimensions), as docs/PLAN.md section 2 fixes. It runs locally,
 needs no key and is the same model the service uses for the query, so stored and query vectors are comparable.
 EMBED_BACKEND=openrouter switches to an API model; its vectors are a different size and must not go into the shared table.
 """

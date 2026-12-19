@@ -10,4 +10,4 @@
 | `results/` | Saved reports and `history.csv`. Raw replies are not committed |
 | `retrieval_gold.jsonl`, `run_retrieval_eval.py` | The first 19-question recall check. Superseded by `eval_retrieval.py`; kept for the history |
 
-How to read the numbers, and what to do about them: `PLAN_ACCURACY.md`.
+How to read the numbers, and what to do about them: `docs/PLAN_ACCURACY.md`.

@@ -1,4 +1,4 @@
-"""Linked chunks: follow references and defined terms one hop from the top hits (PLAN_ACCURACY.md task A2).
+"""Linked chunks: follow references and defined terms one hop from the top hits (docs/PLAN_ACCURACY.md task A2).
 
 A rule often needs a second chunk to be read correctly: Manual 7.3 (towing) needs Annexure C's endorsement E-07,
 and its "Metro City" is defined in 1.14; 4.7 says "as defined in 1.16". These links are built once, at start-up,

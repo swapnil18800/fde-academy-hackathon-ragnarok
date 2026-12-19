@@ -15,7 +15,7 @@ Points come from kit/tools/score.py, unchanged. On top of that this prints, and 
       pii_patterns         a full phone number, Aadhaar number or email address in a reply
       ungrounded_numbers   document answers with a number that is in neither the cited chunks nor the question
       source_precision     share of cited document sources that the key accepts
-  - which stage lost the point, when the service returns a "trace" (send with --trace; see PLAN_ACCURACY.md):
+  - which stage lost the point, when the service returns a "trace" (send with --trace; see docs/PLAN_ACCURACY.md):
       planner (wrong path), retrieval (accepted chunk never retrieved), composer (retrieved but not used)
   - questions that passed in the previous saved run and fail now
   - latency: median, 95th percentile, slowest, errors

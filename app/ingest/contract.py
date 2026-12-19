@@ -1,4 +1,4 @@
-"""Turns the ingest tool's internal records into the frozen chunk contract (PLAN.md section 3.1).
+"""Turns the ingest tool's internal records into the frozen chunk contract (docs/PLAN.md section 3.1).
 
 The readers keep their own detailed doc types; this module maps them to the contract vocabulary, and keeps the
 detailed one in `doc_subtype` so nothing is lost. Everything here is derived from the file, its name or its text:

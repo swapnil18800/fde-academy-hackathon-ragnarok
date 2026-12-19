@@ -1,4 +1,4 @@
-"""Fill a missing `claim_no` on claim-file records at start-up (PLAN_ACCURACY.md task A1).
+"""Fill a missing `claim_no` on claim-file records at start-up (docs/PLAN_ACCURACY.md task A1).
 
 Some records name their claim only indirectly: the field note by its survey number (`SV-26-0002811`), the recording
 as spoken digits ("CL 2600003158", with an extra zero heard). Without `claim_no`, asking about the claim never
@@ -9,7 +9,7 @@ For each record (authority 9) with no `claim_no`:
   2. survey numbers in the file name or text, mapped through the `surveys` table, else
   3. claim numbers in the file name or text, written or spoken, checked against the `claims` table.
 The value is set only when exactly one existing claim results. Changes are in memory; index/chunks.jsonl is not
-written. The claims database is opened read-only (PLAN.md rule 5).
+written. The claims database is opened read-only (docs/PLAN.md rule 5).
 """
 from __future__ import annotations
 

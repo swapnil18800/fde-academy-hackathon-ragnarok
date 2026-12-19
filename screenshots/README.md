@@ -20,3 +20,5 @@ Taken from the live service (https://13-233-31-18.sslip.io) on 19 December 2026,
 | `12_manager_claim_payable_and_planted_note_removed.png` | A manager's claim view. A survey remark that held an instruction aimed at AI tools is shown with that instruction removed |
 | `13_evaluation_dashboard.png` | Evaluation for staff: kit points, recall, safety counts and every run |
 | `14_how_it_works_and_roles.png` | The five stages and who may see what |
+| `15_monitoring_live_charts_and_log.png` | Monitoring for staff: answer time per answer by path, model calls by outcome, latency tables and the live service log |
+| `16_night_mode_collapsed_sidebar.png` | Night mode with the sidebar collapsed to icons |

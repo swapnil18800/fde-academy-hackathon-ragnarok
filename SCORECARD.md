@@ -49,4 +49,6 @@
 | F7 Chain of circulars | 3 | 3 of 3 | Yes | right answer, with a source |
 | F8 Ambiguous request | 2 | 2 of 2 | Yes | right answer, with a source |
 
-Median answer time: 572 ms. Made with `tools/score.py`.
+Median answer time: 609 ms. Made with `tools/score.py`.
+
+Run against the live URL `https://13-233-31-18.sslip.io/ask` on 19 December 2026 at 08:40 IST, at commit c57124a.

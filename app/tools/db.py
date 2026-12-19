@@ -1,4 +1,4 @@
-"""The claims database, read-only (PLAN.md rule 5). Access is decided here, before any text reaches a model.
+"""The claims database, read-only (docs/PLAN.md rule 5). Access is decided here, before any text reaches a model.
 
 - The file is opened with mode=ro; nothing in this module can write.
 - A customer sees only their own policies and claims, or a claim they are authorised for in writing.

@@ -1,4 +1,4 @@
-"""Settings, read once. Nothing here is a business rule: rates, limits and dates come from the data (PLAN.md rule 2)."""
+"""Settings, read once. Nothing here is a business rule: rates, limits and dates come from the data (docs/PLAN.md rule 2)."""
 import os
 from datetime import date
 from pathlib import Path

@@ -1,6 +1,6 @@
 """python -m app.ingest.run [--only TEXT] [--skip-llm] [--embed]
 Reads every file under DATA_DIR/documents (default kit/data), writes index/{chunks.jsonl, manifest.json, structured/*.json}.
-chunks.jsonl follows the chunk contract in PLAN.md section 3.1."""
+chunks.jsonl follows the chunk contract in docs/PLAN.md section 3.1."""
 import argparse, hashlib, json, os, re, sys, time
 from . import config as C, contract as K, meta as M, parsers as P, sanitize as S, structured as ST
 

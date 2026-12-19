@@ -5,7 +5,7 @@ Run (from the repository folder):
        cp app/.env.example app/.env        then paste a free key into app/.env
        python app/app.py                   then open http://localhost:8000
 Test:  bash eval/run.sh http://127.0.0.1:8000/ask
-The pipeline is app/pipeline.py; the plan and the numbers behind it are in PLAN_ACCURACY.md.
+The pipeline is app/pipeline.py; the plan and the numbers behind it are in docs/PLAN_ACCURACY.md.
 """
 import csv
 import json

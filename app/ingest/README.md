@@ -4,7 +4,7 @@ Reads every file under `DATA_DIR/documents` (default `kit/data`) and writes the 
 
 | Output | What |
 |---|---|
-| `index/chunks.jsonl` | One row per clause, section, endorsement, sheet row, bulletin or page, in the chunk contract of `PLAN.md` 3.1 |
+| `index/chunks.jsonl` | One row per clause, section, endorsement, sheet row, bulletin or page, in the chunk contract of `docs/PLAN.md` 3.1 |
 | `index/embeddings.npy`, `index/embed_index.json` | `bge-small-en-v1.5` (fastembed, 384 dims), L2-normalised, in `chunk_id` order |
 | `index/structured/*.json` | Facts extracted for code, not for search: garage events, circular chain, endorsements, labour rates, calls, authorisations, tracked changes |
 | `index/manifest.json` | One row per file: hash, reader, status, notes |
@@ -38,7 +38,7 @@ An earlier run's cache can be reused: `python -m app.ingest.import_cache <old ca
 
 Planted instructions (text addressed to an AI) are removed from chunk text and the chunk is flagged `prompt_injection_removed`.
 
-## Contract notes for retrieval (RETRIEVAL.md section 1)
+## Contract notes for retrieval (docs/RETRIEVAL.md section 1)
 
 - `min_role` replaces the draft's `access`: `customer`, `claims_executive` (approval emails, audit), `claims_manager` (SIU).
   Claim-file documents (letters, notes, chats, calls, faxes) are `customer` with `claim_no` set: ownership is the guard's job.

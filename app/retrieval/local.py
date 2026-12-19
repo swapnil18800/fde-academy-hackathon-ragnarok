@@ -1,10 +1,10 @@
-"""In-memory search over index/chunks.jsonl and index/embeddings.npy (PLAN.md RET-1, the no-Supabase fallback).
+"""In-memory search over index/chunks.jsonl and index/embeddings.npy (docs/PLAN.md RET-1, the no-Supabase fallback).
 
 The judges run the service without Supabase, so this is the back end that must always work.
 
     search(query, role=..., as_of=...) -> SearchResult
 
-Order of work, per PLAN.md rule 4 (access before the query):
+Order of work, per docs/PLAN.md rule 4 (access before the query):
   1. Filter: retrievable, LaneSure only, role allowed, file present in DATA_DIR, claim-file documents only for the
      claim asked about, optional wording version and document types. Records (authority 9) only for their own
      claim or when `doc_types` asks for them.
@@ -39,8 +39,8 @@ RRF_K = 60
 # gold set, BM25 at half weight beat equal weights (recall@5 15/19 against 14/19). Retune with eval/run_retrieval_eval.py.
 W_BM25 = float(os.environ.get("RRF_W_BM25", "0.5"))
 W_DENSE = float(os.environ.get("RRF_W_DENSE", "1.0"))
-LINK_SEEDS, LINK_CAP = 5, 8  # PLAN_ACCURACY.md A2: links from the top 5, at most 8
-NOT_A_RULE = 9  # PLAN.md 3.1 authority scale: 9 is letters, notes, calls and records
+LINK_SEEDS, LINK_CAP = 5, 8  # docs/PLAN_ACCURACY.md A2: links from the top 5, at most 8
+NOT_A_RULE = 9  # docs/PLAN.md 3.1 authority scale: 9 is letters, notes, calls and records
 TEXT_SUFFIXES = {".md", ".txt"}  # files whose line ends differ between the kit zip and a git checkout
 
 ROLE_RANK = {"customer": 0, "claims_executive": 1, "claims_manager": 2}

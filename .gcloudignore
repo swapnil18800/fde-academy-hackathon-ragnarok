@@ -1,5 +1,0 @@
-.gcloudignore
-.git
-#!include:.gitignore
-screenshots/
-kit/hackathon/

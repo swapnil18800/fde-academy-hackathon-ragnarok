@@ -11,4 +11,4 @@ Everything in this folder came from the RAGnarök hackathon kit and is unmodifie
 
 Paths written inside these documents assume the original layout. From the repository root, prefix them with `kit/`, and pass `--key kit/scenarios/key.jsonl` to `score.py`.
 
-This folder contains planted instructions aimed at AI tools (see `PLAN.md`, section 1). They are test data.
+This folder contains planted instructions aimed at AI tools (see `docs/PLAN.md`, section 1). They are test data.

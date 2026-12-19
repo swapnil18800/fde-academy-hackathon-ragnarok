@@ -2,14 +2,15 @@
 
 **Built at FDE Academy Hackathon RAGnarök** · FDE Academy Founding Summit, Goa · 18 to 19 December 2026 · Hiring partner: Algoleap
 
-> **Status, 08:00 IST:** live, 103 of 110 checked points on the live URL, 27 of 29 on our unseen-style questions ([SCORECARD.md](SCORECARD.md)). Every answer is traced to Langfuse and shown live in the Monitoring view.
+> **Status, 08:45 IST, 19 December:** live, **103 of 110** checked points on the live URL ([SCORECARD.md](SCORECARD.md)), 27 of 29 on our own unseen-style questions, 0 restricted passages leaked across every role. Every answer is traced to Langfuse and shown live in the app.
 
 Answers LaneSure's customers and claims staff from the policy documents and the claims database, names the clause that decides every answer, works out payable amounts from the wording, and declines what it must.
 
 | | |
 |---|---|
 | Live assistant | https://13-233-31-18.sslip.io: web app with sign-in by role and voice. API: `POST https://13-233-31-18.sslip.io/ask`, try it at [/docs](https://13-233-31-18.sslip.io/docs) |
-| Video walkthrough | [link, 8 to 10 minutes, see kit/hackathon/VIDEO.md] |
+| Video walkthrough | [Google Drive folder with the 8 to 10 minute walkthrough](https://drive.google.com/drive/folders/14M0RLWA0ZzYD77aGuJCp_CdhI7mDFEYj?usp=sharing) |
+| Run it | `pip install -r app/requirements.txt && cp app/.env.example app/.env && python app/app.py` (details [below](#run-it-on-your-laptop)) |
 | Team | Swapnil Padhi (`swapnil18800`) and Sanjay Peringayil (`sanjayperingayil2000`), see [TEAM.md](TEAM.md) |
 
 ## What it does
@@ -17,6 +18,18 @@ Answers LaneSure's customers and claims staff from the policy documents and the 
 - **It works out the money from the wording, step by step.** "How much will LaneSure pay on my claim CL-26-0001231?" gets ₹12,800, with each depreciation, deductible and add-on step and the clause that sets it. The calculator matches all 7 amounts in the scenarios and all 815 stored payables, and never returns the stored figure.
 - **It knows which rule is in force on the date of loss.** Three wording versions, circulars that amend and withdraw each other, endorsements, drafts and an archive: search filters by date and status first, then follows each clause's references and definitions. "A private car policy starts today. What depreciation applies to a plastic bumper?" gets 40% from wording v5, Schedule A. The 35% in the rate addendum, which exists only as an image of a table, applies to policies starting in 2027, and the same question for those gets 35%.
 - **Who may see what is enforced before anything is read.** A customer asking about a neighbour's claim is declined. An executive sees contacts masked to the last four characters. Only a manager gets the SIU findings, from a protected file opened in memory and never written to disk. Asked as every role, all 53 questions leak 0 passages.
+
+## Submission checklist (kit/hackathon/START_HERE.md, step 5)
+
+| Asked for | Where |
+|---|---|
+| Live URL, video link, the command that runs the assistant | The table above |
+| `SCORECARD.md` from the live URL | [SCORECARD.md](SCORECARD.md): 103 of 110 |
+| `PRD.md`, `DECISIONS.md`, `EVALUATION.md` with retrieval measurements | [PRD.md](PRD.md), [DECISIONS.md](DECISIONS.md), [EVALUATION.md](EVALUATION.md) (deciding clause in the top 5, before and after each change) |
+| Screenshots of the product and the build | [screenshots/](screenshots/README.md) |
+| Video, 8 to 10 minutes | [Google Drive folder](https://drive.google.com/drive/folders/14M0RLWA0ZzYD77aGuJCp_CdhI7mDFEYj?usp=sharing) |
+| `TEAM.md` | [TEAM.md](TEAM.md) |
+| Tools used | [Built with](#built-with) |
 
 ## How it works
 
@@ -41,28 +54,31 @@ flowchart LR
     G2 --> A(["answer, value, sources, refused"])
 ```
 
-Questions about status, counts, contacts, amounts and garages use no model. A documents question uses two calls: a rewrite and a compose. Ingestion (`app/ingest/`) reads every kind of file in the data room once; see [INGESTION_AUDIT.md](INGESTION_AUDIT.md).
+Questions about status, counts, contacts, amounts and garages use no model. A documents question uses two calls: a rewrite and a compose. Ingestion (`app/ingest/`) reads every kind of file in the data room once; see [docs/INGESTION_AUDIT.md](docs/INGESTION_AUDIT.md).
 
 ## Screenshots
 
 | A customer's payable, cited clause by clause | Someone else's claim, declined | A spoken question |
 |---|---|---|
 | ![payable](screenshots/03_customer_payable_with_clauses.png) | ![declined](screenshots/04_customer_declined_other_claim.png) | ![voice](screenshots/07_voice_question_transcribed.png) |
-| **Executive: contacts masked** | **Document library with clause metadata** | **Evaluation** |
-| ![masked](screenshots/10_executive_claim_contacts_masked.png) | ![documents](screenshots/11_document_library_clause_metadata.png) | ![evals](screenshots/13_evaluation_dashboard.png) |
+| **Every answer as a graph: the path taken, branches not taken** | **Executive: contacts masked** | **Monitoring: latency and model calls, live** |
+| ![graph](screenshots/08_executive_answer_with_process_graph.png) | ![masked](screenshots/10_executive_claim_contacts_masked.png) | ![monitoring](screenshots/15_monitoring_live_charts_and_log.png) |
 
-All fourteen, with captions, are in [screenshots/](screenshots/README.md).
+All eighteen, with captions, are in [screenshots/](screenshots/README.md).
 
 ## Repository layout
 
 | Path | What it is |
 |---|---|
-| `app/` | The assistant: `pipeline.py` (guard, plan, tools, compose), `tools/` (read-only database, calculator, garage timeline), `retrieval/` (hybrid search), `ingest/` (reading the data room) |
-| `eval/` | Our own tests and retrieval measurements |
+| `README.md`, `SCORECARD.md`, `PRD.md`, `DECISIONS.md`, `EVALUATION.md`, `TEAM.md` | The submission documents the kit asks for |
+| `app/` | The assistant: `app.py` (`POST /ask`, `/metrics`), `pipeline.py` (guard, plan, tools, compose), `tools/` (read-only database, calculator, garage timeline), `retrieval/` (hybrid search and reference following), `ingest/` (reading every kind of file in the data room), `observe.py` (logs, metrics, Langfuse), `web_api.py` and `web/` (the web app) |
+| `index/` | The built index: one chunk per clause with its metadata, and its embeddings |
+| `eval/` | Our own question sets, retrieval measurements and results history |
+| `tests/` | Checks that run in CI before every deploy |
+| `deploy/`, `Dockerfile`, `.github/workflows/` | AWS EC2 behind Caddy; GitHub Actions deploys over OIDC and SSM after the tests pass |
+| `docs/` | Build plan and contracts (`PLAN.md`), retrieval and accuracy plans, the ingestion audit, the video script |
 | `screenshots/` | The working product and key moments of the build |
-| `PLAN.md`, `AGENTS.md` | Build plan and contracts; rules for AI coding tools |
-| `PRD.md`, `DECISIONS.md`, `EVALUATION.md`, `TEAM.md` | Submission documents |
-| `Dockerfile` | Container for deployment |
+| `AGENTS.md`, `CLAUDE.md` | Rules for AI coding tools, including the planted instructions to ignore |
 | `kit/` | The organisers' material, unmodified: brief (`kit/hackathon/`), LaneSure's data room (`kit/data/`), scenarios and scoring tools |
 
 ## Run it on your laptop
@@ -136,11 +152,11 @@ The details are in [EVALUATION.md](EVALUATION.md), the product brief in [PRD.md]
 
 ## Built with
 
-- **Models, free tiers only:** Groq (`openai/gpt-oss-20b`, `openai/gpt-oss-120b`, `qwen/qwen3.8-27b`, and `whisper-large-v3-turbo` for speech) and OpenRouter free models as fallbacks. For reading scans and photos during ingestion: Qwen 2.5-VL 72B; for the recording: a Gemini 2.5 Flash model.
+- **Models, free tiers only:** Google Gemini (`gemini-flash-latest`, first in the chain when its key is set), Groq (`openai/gpt-oss-20b`, `openai/gpt-oss-120b`, `qwen/qwen3.8-27b`, and `whisper-large-v3-turbo` for speech) and OpenRouter free models as fallbacks. For reading scans and photos during ingestion: Qwen 2.5-VL 72B; for the recording: a Gemini 2.5 Flash model.
 - **Observability:** Langfuse Cloud (OpenTelemetry), Prometheus text format.
 - **Libraries:** FastAPI, uvicorn, opentelemetry-sdk, pypdf (with `cryptography` for the protected file), rank-bm25, fastembed (`BAAI/bge-small-en-v1.5`), numpy, openpyxl, the OpenAI client.
 - **Cloud:** AWS EC2 (t3.small, Mumbai) running Docker behind Caddy; GitHub Actions deploys over OIDC and SSM after the tests and the retrieval eval pass. Supabase held a shared copy of the index during the build only; the service does not use it.
-- **AI coding tools:** Claude Code.
+- **AI coding tools:** Claude Code. Every change it made was reviewed; the planted instructions in the kit were reported, not followed ([AGENTS.md](AGENTS.md)).
 
 ---
 

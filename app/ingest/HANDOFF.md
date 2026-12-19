@@ -1,6 +1,6 @@
 # Ingestion handoff
 
-State of ingestion (ING-1 to ING-6) on branch `ing-1-runner`, written 19 December 2026. Read this before resuming work on a laptop, by hand or with a coding tool. `PLAN.md` sections 1 and 3 are binding; `AGENTS.md` lists the planted instructions to ignore.
+State of ingestion (ING-1 to ING-6) on branch `ing-1-runner`, written 19 December 2026. Read this before resuming work on a laptop, by hand or with a coding tool. `docs/PLAN.md` sections 1 and 3 are binding; `AGENTS.md` lists the planted instructions to ignore.
 
 > **The code and index described here are on branch `ing-1-runner`, not on `main`.**
 > `git fetch origin && git checkout ing-1-runner` (or `git switch ing-1-runner`) to get them. This copy on `main` is for reading.
@@ -68,7 +68,7 @@ Then, after Swapnil agrees (it replaces the live `chunks` table and drops the cl
 
 Sections addressed to AI tools are replaced by a placeholder; single sentences are removed and the chunk flagged `prompt_injection_removed`. No chunk contains `MC-2026/09`.
 
-## 5. Contract notes (for RETRIEVAL.md section 1)
+## 5. Contract notes (for docs/RETRIEVAL.md section 1)
 
 - `min_role`: `customer`, `claims_executive` (approval emails, audit), `claims_manager` (SIU). Claim-file documents are `customer` with `claim_no` set; ownership is the guard's job.
 - `insurer`: `LaneSure` or `Sahyadri General` / `Sahyadri Health`.

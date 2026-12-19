@@ -1,4 +1,4 @@
--- Ingestion's tables in Supabase: `documents` and `chunks`, as PLAN.md section 3.2 and the chunk contract (3.1) define them.
+-- Ingestion's tables in Supabase: `documents` and `chunks`, as docs/PLAN.md section 3.2 and the chunk contract (3.1) define them.
 -- Run once in the Supabase SQL Editor. Safe to re-run. Review with INFRA-1 (app/store/schema.sql) before running.
 --
 -- It replaces the first draft of `chunks` (1536-dim vectors, `id`, `access`) and drops the nine claims tables:

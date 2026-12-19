@@ -1,6 +1,6 @@
 """The rule book: every rate, limit and date the calculator uses, read from the indexed wording at start-up.
 
-No number is typed here (PLAN.md rule 2). Each rule keeps the cite string of the chunk it was read from, so the
+No number is typed here (docs/PLAN.md rule 2). Each rule keeps the cite string of the chunk it was read from, so the
 calculator's sources are the clauses it actually used. If DATA_DIR changes, the chunks change and so do the rules.
 """
 from __future__ import annotations

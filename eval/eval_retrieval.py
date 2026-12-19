@@ -5,7 +5,7 @@
     .venv/bin/python eval/eval_retrieval.py --no-dense       # ablations: --no-dense, --no-exact
     .venv/bin/python eval/eval_retrieval.py --save           # write eval/results/retrieval_latest.json
 
-What it measures (PLAN.md EVAL-1):
+What it measures (docs/PLAN.md EVAL-1):
   - Every retrieval hop each kit question needs ("needs" in eval/annotations.json; one hop from the key when no label).
   - A hop is hit at n when one of the top n chunks would satisfy kit/tools/score.py as a source for that question
     (the scorer's own functions are used), or matches the labelled [file, locator].
@@ -81,7 +81,7 @@ def run_need(idx, row, need, mode, a):
                      wording_version=need.get("wording_version") if resolved else None, claim_no=claim_no,
                      doc_types=need.get("doc_types") if resolved else None, k=max(KS),
                      use_dense=not a.no_dense, use_exact=not a.no_exact)
-    # "linked" is what expand.py adds by following references and defined terms (PLAN_ACCURACY.md, task A3)
+    # "linked" is what expand.py adds by following references and defined terms (docs/PLAN_ACCURACY.md, task A3)
     pool = res.in_force + list(getattr(res, "linked", [])) + (res.not_in_force if need.get("list") == "any" else [])
     rank = next((i + 1 for i, c in enumerate(pool) if satisfies(need, row, c)), None)
     return rank, pool

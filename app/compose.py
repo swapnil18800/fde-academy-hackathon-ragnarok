@@ -1,7 +1,7 @@
 """The one model call that writes a document answer. The model picks numbered chunks; code writes the sources.
 
 Documents and records go in as fenced data. The model never writes a file name: it returns chunk numbers, and the
-pipeline turns those into the chunks' own cite strings (PLAN.md rule 3).
+pipeline turns those into the chunks' own cite strings (docs/PLAN.md rule 3).
 """
 from __future__ import annotations
 
