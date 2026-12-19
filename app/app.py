@@ -65,6 +65,35 @@ def ask(req: Ask):
         return {"answer": "Something went wrong while answering. Please try again.", "value": None, "sources": [], "refused": False}
 
 
+WHISPER_LANGS = {"en", "hi", "mr", "kn", "ta", "te", "ml", "bn", "gu", "pa"}
+GEMINI_STT = {"hi": "Hindi", "mr": "Marathi", "kn": "Kannada", "ta": "Tamil", "te": "Telugu", "ml": "Malayalam",
+              "bn": "Bengali", "gu": "Gujarati", "pa": "Punjabi", "or": "Odia", "hinglish": "Hinglish (Hindi and English, in Latin letters)"}
+
+
+def _gemini_transcribe(audio: bytes, kind: str, language: str) -> str | None:
+    """Speech to text with Gemini for an Indian language the person chose. None when it cannot answer in time."""
+    import base64, json, urllib.request
+    key = os.environ.get("GEMINI_API_KEY", "").strip('"')
+    if not key:
+        return None
+    prompt = (f"The speaker is asking a motor insurance claims assistant a question, most likely in {language}. Transcribe "
+              f"exactly what is said, word for word, in the script that language normally uses; keep English words such as "
+              f"claim, policy and numbers as spoken. Output only the transcript.")
+    body = json.dumps({"contents": [{"parts": [{"inline_data": {"mime_type": kind, "data": base64.b64encode(audio).decode()}},
+                                               {"text": prompt}]}], "generationConfig": {"temperature": 0}}).encode()
+    for model in ("gemini-flash-lite-latest", "gemini-flash-latest"):
+        try:
+            rq = urllib.request.Request(f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent", body,
+                                        {"Content-Type": "application/json", "x-goog-api-key": key})
+            out = json.load(urllib.request.urlopen(rq, timeout=15))
+            text = "".join(p.get("text", "") for p in out["candidates"][0]["content"]["parts"]).strip()
+            if text:
+                return text
+        except Exception as e:  # noqa: BLE001
+            print(f"gemini transcribe {model} failed: {type(e).__name__}")
+    return None
+
+
 async def transcribe(request: Request):
     """Speech to text for voice mode (scenario D9), called by /api/transcribe after sign-in: Groq's Whisper on the
     free plan. The audio is not stored."""
@@ -79,9 +108,14 @@ async def transcribe(request: Request):
     try:
         from openai import OpenAI
         client = OpenAI(base_url="https://api.groq.com/openai/v1", api_key=key, timeout=30, max_retries=1)
-        # Whisper detects the spoken language itself: forcing the chosen one turned Kannada speech into Tamil script
-        # when the browser still had Tamil selected from an earlier person. The choice is only a hint further on.
-        hint = {}
+        # A chosen Indian language: Gemini hears it far better than Whisper (and knows Odia). If Gemini fails, Whisper
+        # is held to the chosen language; with no choice, Whisper detects it.
+        lang = request.query_params.get("lang", "")
+        if lang in GEMINI_STT:
+            text = _gemini_transcribe(audio, kind, GEMINI_STT[lang])
+            if text:
+                return {"text": text, "by": "gemini"}
+        hint = {"language": lang} if lang in WHISPER_LANGS else {}
         out = client.audio.transcriptions.create(model=os.environ.get("STT_MODEL", "whisper-large-v3"),
                                                  file=(f"question.{ext}", audio, kind), temperature=0, **hint)
         return {"text": (out.text or "").strip()}
