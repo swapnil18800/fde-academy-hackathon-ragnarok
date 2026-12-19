@@ -5,7 +5,7 @@ flowchart LR
         MG["Claims manager"]
     end
 
-    subgraph AWS ["AWS EC2 · Docker behind Caddy"]
+    subgraph AWS ["AWS EC2 t3.small · Mumbai (ap-south-1) · Docker behind Caddy"]
         WEB["Web app and POST /ask<br/>FastAPI · role from a signed token"]
         subgraph PIPE ["Pipeline, in code"]
             G1["1 Guard in<br/>legal, approvals"] --> PL["2 Plan<br/>ids, dates, intent"]
@@ -21,8 +21,8 @@ flowchart LR
         G2 --> WEB
     end
 
-    DB[("Claims database<br/>SQLite, read-only")]
-    IDX[("Index<br/>one chunk per clause<br/>BM25 + embeddings")]
+    DB[("Claims database<br/>SQLite file on EC2, read-only")]
+    IDX[("Vector index, in memory on EC2<br/>one chunk per clause<br/>BM25 + bge-small embeddings, numpy<br/>no separate vector database")]
     LLM["Model chain<br/>Gemini → Groq → OpenRouter"]
     STT["Whisper<br/>speech to text"]
 
@@ -39,8 +39,10 @@ flowchart LR
     subgraph OPS ["Watch and ship"]
         LF["Langfuse traces"]
         MT["/metrics and live log"]
-        GH["GitHub Actions<br/>OIDC deploy"]
+        GH["GitHub Actions<br/>IAM role via OIDC<br/>SSM Run Command deploy"]
     end
     PIPE -.-> LF
     PIPE -.-> MT
     GH -.-> AWS
+
+    SSM[("AWS SSM Parameter Store<br/>API keys, encrypted")] -.->|read at deploy| AWS
