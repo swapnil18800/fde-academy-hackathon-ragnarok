@@ -77,8 +77,12 @@ def _gemini_transcribe(audio: bytes, kind: str, language: str) -> str | None:
     if not key:
         return None
     prompt = (f"The speaker is asking a motor insurance claims assistant a question, most likely in {language}. Transcribe "
-              f"exactly what is said, word for word, in the script that language normally uses; keep English words such as "
-              f"claim, policy and numbers as spoken. Output only the transcript.")
+              f"exactly what is said, word for word. Write {language} words in {language}'s own script, never in Latin "
+              f"letters; English words such as claim or policy may be written in that script too. Keep numbers and claim "
+              f"numbers as digits. Output only the transcript.")
+    if language.startswith("Hinglish"):
+        prompt = ("The speaker is asking a motor insurance claims assistant a question in Hinglish. Transcribe exactly what is "
+                  "said, word for word, in Latin letters as Hinglish is usually typed. Output only the transcript.")
     body = json.dumps({"contents": [{"parts": [{"inline_data": {"mime_type": kind, "data": base64.b64encode(audio).decode()}},
                                                {"text": prompt}]}], "generationConfig": {"temperature": 0}}).encode()
     for model in ("gemini-flash-lite-latest", "gemini-flash-latest"):
