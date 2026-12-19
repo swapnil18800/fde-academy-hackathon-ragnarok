@@ -2,7 +2,7 @@
 
 **Built at FDE Academy Hackathon RAGnarök** · FDE Academy Founding Summit, Goa · 18 to 19 December 2026 · Hiring partner: Algoleap
 
-> **Status, 05:45 IST:** live, 103 of 110 checked points on the live URL ([SCORECARD.md](SCORECARD.md)). Lines in square brackets are still to be filled in.
+> **Status, 06:45 IST:** live, 103 of 110 checked points on the live URL, 27 of 29 on our unseen-style questions ([SCORECARD.md](SCORECARD.md)). Lines in square brackets are still to be filled in.
 
 Answers LaneSure's customers and claims staff from the policy documents and the claims database, names the clause that decides every answer, works out payable amounts from the wording, and declines what it must.
 
@@ -97,6 +97,7 @@ Our own evals, with the reasons for every lost point: `bash eval/run.sh http://1
 | Test | Result |
 |---|---|
 | RAGnarök scenarios, from [SCORECARD.md](SCORECARD.md) | 103 of 110 checked, on the live URL, plus voice (D9) in the video |
+| Our 14 unseen-style questions (`eval/extra_questions.jsonl`), scored by the same scorer | 27 of 29 on the live URL; the kit starter scored 2 |
 | Retrieval, 33 hops from the kit questions | deciding clause in the top 5: 28 of 33 with planner fields; 0 leaks across every role |
 
 The details are in [EVALUATION.md](EVALUATION.md), the product brief in [PRD.md](PRD.md) and the key decisions in [DECISIONS.md](DECISIONS.md).
