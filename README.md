@@ -13,6 +13,12 @@ Answers LaneSure's customers and claims staff from the policy documents and the 
 | Run it | `pip install -r app/requirements.txt && cp app/.env.example app/.env && python app/app.py` (details [below](#run-it-on-your-laptop)) |
 | Team | Swapnil Padhi (`swapnil18800`) and Sanjay Peringayil (`sanjayperingayil2000`), see [TEAM.md](TEAM.md) |
 
+## Architecture
+
+![Clausewise architecture: customers, claims executives and managers reach the web app and POST /ask on an AWS EC2 t3.small in Mumbai, in Docker. A pipeline in code runs guard in, plan, access, route and guard out; the route picks the read-only SQLite claims database, the calculator, the garage timeline or the documents path, which searches an in-memory vector index (BM25 plus embeddings) and calls a chain of free models. Whisper turns speech into text. API keys come encrypted from AWS SSM Parameter Store at each deploy. Ingestion runs once before deploy, reading PDF, Word, Excel, scans and audio with text, vision and speech models. Langfuse traces, Grafana and /metrics watch it; GitHub Actions deploys through an IAM role over OIDC and SSM Run Command.](docs/architecture.png)
+
+One service on AWS, and code decides wherever it can: who may see what is checked before any search, money is worked out in code, and sources are built from metadata. Only the documents path calls a model. Mermaid source: [docs/architecture.mmd](docs/architecture.mmd); step-by-step flow under [How it works](#how-it-works).
+
 ## What it does
 
 - **It works out the money from the wording, step by step.** "How much will LaneSure pay on my claim CL-26-0001231?" gets ₹12,800, with each depreciation, deductible and add-on step and the clause that sets it. The calculator matches all 7 amounts in the scenarios and all 815 stored payables, and never returns the stored figure.

@@ -38,7 +38,7 @@ flowchart LR
 
     subgraph OPS ["Watch and ship"]
         LF["Langfuse traces"]
-        MT["/metrics and live log"]
+        MT["Grafana<br/>/metrics, live log"]
         GH["GitHub Actions<br/>IAM role via OIDC<br/>SSM Run Command deploy"]
     end
     PIPE -.-> LF
